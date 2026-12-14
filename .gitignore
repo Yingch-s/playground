@@ -1,0 +1,45 @@
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.local
+.secrets/
+
+# JavaScript and Python
+node_modules/
+.next/
+*.tsbuildinfo
+next-env.d.ts
+dist/
+build/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+
+# Generated state, local volumes and test output
+/volumes/
+/uploads/
+/artifacts/
+/postgres-data/
+/minio-data/
+*.sqlite*
+*.log
+playwright/.auth/
+playwright-report/
+test-results/
+coverage/
+.coverage
+
+# Local tools
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

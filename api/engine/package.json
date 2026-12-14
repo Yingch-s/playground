@@ -1,0 +1,7 @@
+{
+  "name": "playground-runtime",
+  "private": true,
+  "dependencies": {
+    "phaser": "3.90.0"
+  }
+}

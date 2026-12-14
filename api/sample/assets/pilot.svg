@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="264" height="160" viewBox="0 0 198 120">
+<defs>
+<linearGradient id="shell" x2="0" y2="1"><stop stop-color="#ff9864"/><stop offset=".35" stop-color="#ff482b"/><stop offset="1" stop-color="#ac2332"/></linearGradient>
+<linearGradient id="gold" x2=".4" y2="1"><stop stop-color="#fff5a3"/><stop offset=".6" stop-color="#ffb43a"/><stop offset="1" stop-color="#cd501c"/></linearGradient>
+</defs>
+<g stroke="#562934" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+<path fill="url(#gold)" d="M110 62l8-29q28-5 27 0l-9 32"/>
+<path fill="#e92738" d="M105 50Q88 47 68 36Q49 25 34 32L22 26l7 10-10 5q19-1 31 7t45 14"/>
+<path stroke="#ff8b45" fill="none" d="M36 35q19-3 44 15"/>
+<path fill="#d46027" d="M83 59Q72 51 78 36Q71 8 80 7L94 14Q105 10 115 14Q133 4 133 13L131 32Q140 53 124 59Z"/>
+<path fill="#fff0cd" stroke="none" d="M82 29l-2-16 11 8M119 20l10-7-2 15M81 50Q89 31 109 46Q125 34 130 48Q124 64 99 57Q84 57 81 50"/>
+<path fill="#342338" d="M107 47q4-3 8 0l-4 4Z"/>
+<path fill="none" stroke-width="1.5" d="M105 52q5 7 12 0"/>
+<path fill="none" d="M77 32l53-5" stroke-width="7"/>
+<g fill="#153157" stroke="#ffcf66" stroke-width="4"><circle cx="97" cy="31" r="12"/><circle cx="122" cy="29" r="10"/></g>
+<path stroke="#a1eefe" fill="none" d="M90 31l6-7m20 6 5-6"/>
+<path fill="url(#shell)" d="M17 60 7 35Q6 27 20 29L45 52Q59 49 76 56Q107 66 130 54Q153 42 166 59L166 82Q142 100 90 91Q40 80 17 68Z"/>
+<path fill="#ffdc75" stroke="none" d="M16 55Q101 80 158 57L158 68Q106 88 16 59"/>
+<path fill="#fff7d5" stroke-width="2" d="M17 62Q0 56 2 68L30 73L46 67Z"/>
+<path fill="url(#gold)" d="M139 74Q111 72 88 77L48 102Q43 113 86 114Z"/>
+<path stroke="#ff5a21" stroke-width="7" fill="none" d="M62 98l19 11"/>
+<path fill="#273455" d="M147 49Q158 43 163 52Q171 68 163 86L151 90Q157 62 147 49"/>
+<path fill="url(#gold)" d="M166 54Q189 67 166 82Z"/>
+<path fill="#d8fcff" opacity=".48" stroke="#f5ffff" d="M180 29Q190 64 182 104Q169 86 180 29Z"/>
+<circle cx="180" cy="67" r="7" fill="url(#gold)"/>
+</g></svg>
