@@ -56,11 +56,13 @@ async function test(browser, mode, actions){
     if(!route.request().url().startsWith(origin+"/")){issue("forbidden network");return route.abort();}
     return route.continue();
   });
+  const loadStart=performance.now();
   await page.goto(origin+"/");
   await page.waitForFunction(()=>events.includes("ready")||events.includes("error"));
   const frame=page.frames()[1];
   if (!frame || !await page.evaluate(()=>events.includes("ready")))throw Error("no ready");
   out.ready++;
+  (out.readyMs??={})[mode]=Math.round(performance.now()-loadStart);
   if(mode==="desktop")out.spriteDrawn=await frame.evaluate(()=>!!window.__labClock.used);
   const capture=async label=>{
     await frame.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(1)))));
@@ -75,8 +77,14 @@ async function test(browser, mode, actions){
   }
   const cdp=mobile?await context.newCDPSession(page):null;
   const send=(type,points)=>cdp.send("Input.dispatchTouchEvent",{type,touchPoints:points});
+  const advance=n=>frame.evaluate(t=>window.__labClock.advance(t),n);
   const ptr=async(type,x,y)=>{
     const p={x:x*size.width/960,y:y*size.height/540};
+    if(type==="move"){
+      if(mobile)await send("touchMove",[p]);
+      else await page.mouse.move(p.x,p.y);
+      return;
+    }
     if(type!=="up"){
       if(mobile)await send("touchStart",[p]);
       else{await page.mouse.move(p.x,p.y);await page.mouse.down();}
@@ -87,11 +95,23 @@ async function test(browser, mode, actions){
     }
     await frame.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>r(1))));
   };
-  for(const [op,a,b] of actions){
-    if(op==="wait")await frame.evaluate(n=>window.__labClock.advance(n),a);
+  for(const [op,a,b,x,y,n] of actions){
+    if(op==="wait")await advance(a);
     if(op==="hold"||op==="press")await page.keyboard.down(a);
     if(op==="release"||op==="press")await page.keyboard.up(a);
-    if(["click","up","down"].includes(op))await ptr(op,a,b);
+    if(["click","up","down","move"].includes(op))await ptr(op,a,b);
+    if(op==="drag"||op==="swipe"){
+      await ptr("down",a,b);
+      const steps=Math.min(n,24);
+      let t=0;
+      for(let i=1;i<=steps;i++){
+        const next=Math.round(n*i/steps);
+        await advance(next-t);
+        await ptr("move",a+(x-a)*next/n,b+(y-b)*next/n);
+        t=next;
+      }
+      await ptr("up");
+    }
     if(op==="check"){
       const state=await frame.evaluate(()=>JSON.parse(JSON.stringify(window.__labClock.state()).slice(0,1600)));
       const sample={};

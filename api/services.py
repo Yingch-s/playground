@@ -1,5 +1,6 @@
 import hashlib
 import os
+import re
 
 import psycopg
 from minio import Minio
@@ -9,8 +10,22 @@ from urllib3 import PoolManager, Timeout
 BUCKET = os.getenv("BUCKET", "playground")
 WEB_PORT = int(os.getenv("WEB_PORT", "3400"))
 CONTENT_PORT = int(os.getenv("CONTENT_PORT", "3411"))
-CONTENT_ORIGIN = f"http://games.localhost:{CONTENT_PORT}"
-ORIGINS = [f"http://{host}:{WEB_PORT}" for host in ("127.0.0.1", "localhost")]
+
+
+def configured_origins(web, games):
+    if web is None and games is None:
+        return ([f"http://{host}:{WEB_PORT}" for host in ("127.0.0.1", "localhost")],
+                f"http://games.localhost:{CONTENT_PORT}")
+    # Origins also enter the iframe CSP. Never derive them from a request header.
+    label = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
+    if web == games or any(not re.fullmatch(rf"https://(?:{label}\.)+{label}", origin or "")
+                           for origin in (web, games)):
+        raise ValueError("Set two distinct HTTPS origins without paths or ports")
+    return [web], games
+
+
+ORIGINS, CONTENT_ORIGIN = configured_origins(
+    os.getenv("PLAYGROUND_WEB_ORIGIN"), os.getenv("PLAYGROUND_GAME_ORIGIN"))
 
 
 def connect():

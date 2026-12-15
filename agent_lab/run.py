@@ -13,6 +13,7 @@ for k in ("LANGSMITH_TRACING", "LANGCHAIN_TRACING_V2", "LANGCHAIN_TRACING"):
 
 from langgraph.graph import START, END, StateGraph
 from gateway import DATA, LabError, Responses
+from rules import freeze
 from agents import generate, plan, Spec, OpenSpec
 from cases import BRIEFS, PROBES, TOUCH, probes
 
@@ -35,15 +36,29 @@ class State(TypedDict, total=False):
     status: str
 
 
-def graph(client, case, brief, folder, log, draft_only=False, *, sprite=None, started=None):
+def graph(client, case, brief, folder, log, draft_only=False, *, sprite=None, started=None, base=None, entry="planner", checkpoint=None):
     def planner(s):
         target = folder / "spec.json"
         schema = OpenSpec if case == "custom" else Spec
-        spec = schema.model_validate(read(target)).model_dump() if target.exists() else plan(client, brief, case == "custom")
+        spec = schema.model_validate(read(target)).model_dump() if target.exists() else plan(client, brief, case == "custom", base=base)
         save(target, spec)
+        if case != "custom":
+            desk, touch = probes(case, spec)
+            save(folder / "tests.json", {"desktop":desk, "touch":touch})
+        return {"spec": spec}
+
+    def review(s):
+        spec = freeze(s["spec"], brief)
+        save(folder / "spec.json", spec)
         desk, touch = probes(case, spec)
         save(folder / "tests.json", {"desktop": desk, "touch": touch})
         return {"spec": spec}
+
+    def edit(s):
+        src = generate(client, brief, s["spec"], base["source"], sprite=bool(sprite), editing=True)
+        if src == base["source"]:
+            raise LabError("edit_unchanged")
+        return {"source": src}
 
     def implement(s):
         path = folder / "0" / "game.js"
@@ -55,7 +70,9 @@ def graph(client, case, brief, folder, log, draft_only=False, *, sprite=None, st
         path = folder / str(s["attempt"])
         path.mkdir(exist_ok=True)
         source = s["source"]
-        if len(source.encode()) > 80000:
+        if base and source == base["source"]:
+            raise LabError("edit_unchanged")
+        if len(source.encode()) > 80000 or "\x00" in source:
             raise LabError("source_size")
         target = path / "game.js"
         if target.exists() and target.read_text(encoding="utf8") != source:
@@ -103,6 +120,10 @@ def graph(client, case, brief, folder, log, draft_only=False, *, sprite=None, st
     def fail(s):
         return {"status": "failed"}
 
+    edges = {"planner": "review" if case == "custom" else "implement",
+             "review": "edit" if base else "implement", "implement":"package",
+             "edit":"package", "package":"verify", "repair":"package"}
+
     def track(fn):
         def step(s):
             t = time.monotonic()
@@ -118,20 +139,24 @@ def graph(client, case, brief, folder, log, draft_only=False, *, sprite=None, st
                     log({"step":name,"revision":s["attempt"],"ms":round((time.monotonic()-t)*1000),
                          "calls":client.usage[count:],"failed":True})
                 raise
-            log({"step": name, "revision": s["attempt"], "ms": round((time.monotonic()-t)*1000),
-                 "calls": client.usage[count:]})
+            info = {"step": name, "revision": s["attempt"], "ms": round((time.monotonic()-t)*1000),
+                    "calls": client.usage[count:]}
+            if checkpoint and name not in ("accept","fail"):
+                state = {**s, **value}
+                target = route(state) if name=="verify" else edges[name]
+                checkpoint(info, target, state)
+            else:
+                log(info)
             return value
         return step
 
     g = StateGraph(State)
-    for f in (planner, implement, package, verify, repair, accept, fail):
+    for f in (planner, review, edit, implement, package, verify, repair, accept, fail):
         g.add_node(f.__name__, track(f))
-    g.add_edge(START, "planner")
-    g.add_edge("planner", "implement")
-    g.add_edge("implement", "package")
-    g.add_edge("package", "verify")
+    g.add_edge(START, entry)
+    for name, target in edges.items():
+        g.add_edge(name, target)
     g.add_conditional_edges("verify", route, ["repair", "accept", "fail"])
-    g.add_edge("repair", "package")
     g.add_edge("accept", END)
     g.add_edge("fail", END)
     return g.compile(interrupt_before=["verify"] if draft_only else [])
@@ -179,7 +204,7 @@ def run(case, job, resume, draft_only, client, idea=None):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("case", choices=[*BRIEFS, "custom"])
-    ap.add_argument("--idea", help="public, non-sensitive brief for a new tap-based game")
+    ap.add_argument("--idea", help="public, non-sensitive brief for a new game")
     ap.add_argument("job")
     ap.add_argument("--draft-only", action="store_true", help="pause before validation")
     ap.add_argument("--resume", action="store_true", help="reuse the frozen spec and source files")

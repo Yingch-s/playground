@@ -27,7 +27,8 @@ export function Frame({game, replay, onReady}: {game: Playable; replay: () => vo
       setState("failed");
       onReady?.(false);
     }
-    const timer = window.setTimeout(() => fail("加载超时，请检查网络后重试。"), 15000);
+    const timeout = game.manifest.startsWith("https://") ? 45000 : 15000;
+    const timer = window.setTimeout(() => fail("加载超时，请检查网络后重试。"), timeout);
     function receive(event: MessageEvent) {
       if (!active || !ref.current || event.source !== ref.current.contentWindow ||
           event.origin !== "null" || event.data?.channel !== "playground-v1") return;

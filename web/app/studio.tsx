@@ -7,9 +7,9 @@ import type {Workspace} from "./session";
 
 const ideas = [
   ["夜市灯笼","夜市里挂着五盏灯笼，按上面的编号从小到大点亮它们，点错会惊醒小猫。"],
-  ["深海寻宝","潜入珊瑚海，点击藏在海草后的三个贝壳找到珍珠，小心别碰到水母。"],
-  ["森林解谜","找出森林里三对相同的植物，六次翻牌配对机会用完还没找齐就失败。"],
-  ["星际旅行","按星图上给出的航线依次点击四颗行星，选错就会迷航。"],
+  ["蓄力靠岸","月夜海湾，按住画面或空格蓄力，松手让帆船靠岸。蓄力 0.8 至 1.2 秒成功得 1 分，过短或过长都失败。用浮标标出目标区。"],
+  ["拖动星星","把星星从森林拖到月亮上，拖到目标区域后松手通关得 1 分，在其他位置松手失败。"],
+  ["风铃轨道","用方向键或左右滑动切换三条轨道，让纸鹤接住依次飞来的三只风铃，每只 1 分，漏接就失败。"],
 ];
 
 export function Studio({draft}: Pick<Workspace, "draft">) {
@@ -65,7 +65,7 @@ export function Studio({draft}: Pick<Workspace, "draft">) {
     <div className="promptArea grow">
       <img className="mascot" src="/icon.svg" alt="" width="94" height="77"/>
       <h1>今天想做什么游戏？</h1>
-      <p className="muted">描述一个点按小游戏。可以加一张图片，作为主角或点击目标。</p>
+      <p className="muted">说说玩法和画面，支持点按、蓄力、拖动、滑动和键盘。也可以上传主角图片。</p>
       <div className="composer">
         <textarea aria-label="游戏创意" placeholder="描述游戏玩法、角色和画面风格…" maxLength={600} rows={4}
           value={prompt} disabled={busy} onChange={e=>setPrompt(e.target.value)}/>

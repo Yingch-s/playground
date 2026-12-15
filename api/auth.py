@@ -1,5 +1,6 @@
 """Email/password authentication with revocable, opaque sessions."""
 import hashlib
+import os
 import re
 import secrets
 
@@ -16,6 +17,9 @@ LIFETIME = 7 * 24 * 60 * 60
 PASSWORDS = PasswordHasher(time_cost=3, memory_cost=32768, parallelism=1)
 DUMMY_HASH = PASSWORDS.hash(secrets.token_urlsafe(32))
 PUBLIC_USER = "id, email, display_name, role"
+INVITE = os.environ.get("PLAYGROUND_INVITE", "")
+if ORIGINS[0].startswith("https://") and not re.fullmatch(r"[a-zA-Z0-9_-]{20,80}", INVITE):
+    raise RuntimeError("Public demo requires a strong registration invite")
 
 
 def protect_mutations(request: Request):
@@ -41,6 +45,10 @@ class Credentials(BaseModel):
         except EmailNotValidError:
             raise HTTPException(422, "请输入有效的邮箱地址。") from None
         return result.ascii_email.lower()
+
+
+class Registration(Credentials):
+    invite: SecretStr | None = None
 
 
 def session_hash(request: Request):
@@ -104,7 +112,10 @@ def start_session(db, user, request, response):
 
 
 @router.post("/auth/register", status_code=201)
-def register(payload: Credentials, request: Request, response: Response):
+def register(payload: Registration, request: Request, response: Response):
+    if INVITE and not secrets.compare_digest(
+            payload.invite.get_secret_value().strip().encode() if payload.invite else b"", INVITE.encode()):
+        raise HTTPException(403, "演示站仅限受邀注册，请检查邀请码。")
     address = payload.address()
     password = payload.password.get_secret_value()
     if not 8 <= len(password) <= 128 or not password.strip():

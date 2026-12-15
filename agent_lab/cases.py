@@ -66,9 +66,5 @@ TOUCH = {
 def probes(case, spec):
     if case != "custom":
         return PROBES[case], TOUCH[case]
-    # The planner may supply only bounded actions. Expected outcomes are fixed here.
-    test = lambda name, phase: ["check", name, {"phase": phase}]
-    win, loss = spec["win_path"], spec["loss_path"]
-    desktop = [check("start", "ready", 0), *loss, test("loss", "lost"),
-               ["press", "KeyR"], check("reset", "ready", 0), *win, test("win", "won")]
-    return desktop, [*win, test("touch", "won")]
+    from rules import checks
+    return checks(spec)

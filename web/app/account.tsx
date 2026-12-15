@@ -1,9 +1,15 @@
 "use client";
 
-import {useEffect, useRef, useState, type FormEvent} from "react";
+import {createContext, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode} from "react";
 import {send, errorMessage} from "./client-api";
 import {Icon} from "./shared";
 import type {User} from "./session";
+
+const InviteMode = createContext(false);
+
+export function RegistrationMode({inviteOnly, children}: {inviteOnly: boolean; children: ReactNode}) {
+  return <InviteMode.Provider value={inviteOnly}>{children}</InviteMode.Provider>;
+}
 
 type Destination = "create" | "admin" | "login" | "library";
 type Props = {
@@ -25,6 +31,7 @@ function AccessDialog({destination, done, close}: {
   destination: Destination; done: (user: User) => void; close: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const inviteOnly = useContext(InviteMode);
   const [register, setRegister] = useState(false);
   const [busy, setBusy] = useState(false);
   const [visible, setVisible] = useState(false);
@@ -47,7 +54,9 @@ function AccessDialog({destination, done, close}: {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
-    const password = String(new FormData(event.currentTarget).get("password") ?? "");
+    const form = new FormData(event.currentTarget);
+    const password = String(form.get("password") ?? "");
+    const invite = register && inviteOnly ? String(form.get("invite") ?? "").trim() : undefined;
     if (register && (!password.trim() || [...password].length < 8)) {
       setError("密码至少需要 8 个字符，不能全为空格。");
       return;
@@ -56,7 +65,7 @@ function AccessDialog({destination, done, close}: {
     setError("");
     try {
       const result = await send<{user:User}>(register ? "auth/register" : "auth/login",
-                                               {email:email.trim(), password});
+                                               {email:email.trim(), password, invite});
       done(result.user);
     } catch (err) {
       setError(errorMessage(err));
@@ -81,6 +90,11 @@ function AccessDialog({destination, done, close}: {
         {destination === "create" && <small>登录后即可进入创作工作室。</small>}
         {destination === "library" && <small>登录后即可查看你的作品。</small>}
         {destination === "admin" && <small>请使用平台维护者账号登录。</small>}
+        {inviteOnly && register && <label className="field">演示邀请码
+          <input name="invite" type="password" className="entry" autoComplete="off" required
+            maxLength={80} placeholder="请输入演示者提供的邀请码" disabled={busy}/>
+          <small>游客可直接游玩。请使用专用测试邮箱和密码。</small>
+        </label>}
         <label className="field">邮箱
           <input type="email" name="email" className="entry" value={email} onChange={e=>setEmail(e.target.value)}
             autoComplete="username" placeholder="name@example.com" maxLength={254} disabled={busy} required/>

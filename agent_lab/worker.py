@@ -1,4 +1,5 @@
-"""PostgreSQL-backed single generation worker. Generated code runs only inside runner."""
+"""PostgreSQL-backed generation worker. Generated code runs only inside runner."""
+import difflib
 import io
 import json
 import os
@@ -9,23 +10,18 @@ from pathlib import Path
 from psycopg.types.json import Jsonb
 
 from gateway import DATA, LabError, Responses
+from jobs import OWNER, change, claim, event, fingerprint, folder_for, heartbeat, reserve, restore, snapshot
 from run import graph, read
+from rules import score_in_brief
 from policy import flagged
 from services import BUCKET, connect, digest, read_object, store
 from verify import bundle, package_digest, raw_file
 
 MIME = {".txt": "text/plain", ".js":"application/javascript", ".html":"text/html",
         ".json":"application/json", ".png":"image/png"}
-NOTES = {"planner":"策划已完成", "implement":"已生成游戏逻辑和场景绘制代码", "package":"已组装引擎与游戏文件",
+NOTES = {"edit":"已应用局部修改","review":"已确定验收规则","planner":"策划已完成", "implement":"已生成游戏逻辑和场景绘制代码", "package":"已组装引擎与游戏文件",
          "verify":"浏览器检查结束", "repair":"已根据错误证据修复游戏代码", "accept":"通过试玩验证",
          "fail":"未通过验证", "upload":"文件已写入并回读校验"}
-
-
-def event(job_id, step, message, elapsed=0, tokens=0, attempt=0):
-    value = {"step":step,"message":message[:240],"ms":elapsed,"tokens":tokens,"revision":attempt}
-    with connect() as db:
-        db.execute("UPDATE generation_jobs SET events=events || %s WHERE id=%s AND status='running'",
-                   (Jsonb([value]),job_id))
 
 
 def stage(job, result, folder, sprite):
@@ -52,12 +48,10 @@ def stage(job, result, folder, sprite):
     specs["manifest.json"] = describe("manifest.json",data["manifest.json"])
     if len(data)>24 or sum(map(len,data.values()))>8*1024*1024:
         raise LabError("package_too_large")
-    with connect() as db:
-        candidate={"revision":result["attempt"],"bundle":report["bundle_hash"],
-                   "cover":digest(cover),"prefix":prefix,"manifest":digest(data["manifest.json"]),
-                   "files":specs}
-        db.execute("UPDATE generation_jobs SET evidence=%s WHERE id=%s AND status='running'",
-                   (Jsonb(candidate),job["id"]))
+    candidate={"revision":result["attempt"],"bundle":report["bundle_hash"],"run":job["run_id"].hex,
+               "cover":digest(cover),"prefix":prefix,"manifest":digest(data["manifest.json"]),
+               "design_hash":digest(json.dumps(spec,sort_keys=True).encode()),"files":specs}
+    change(job,"evidence=%s",(Jsonb(candidate),))
     start = time.monotonic()
     client=store()
     for name,body in data.items():
@@ -72,10 +66,11 @@ def stage(job, result, folder, sprite):
                 if retry==2:
                     raise LabError("upload_failed") from None
                 time.sleep(1+retry)
-    event(job["id"],"upload",f"已写入并校验 {len(specs)} 个文件",round((time.monotonic()-start)*1000))
+    uploaded={"step":"upload","message":f"已写入并校验 {len(specs)} 个文件",
+              "ms":round((time.monotonic()-start)*1000),"tokens":0,"revision":result["attempt"]}
     evidence={"manifest":digest(data["manifest.json"]),"verdict":"pass","bundle":report["bundle_hash"],
               "observations":report["observations"],"sprite_drawn":report.get("spriteDrawn"),
-              "revision":result["attempt"],"checks":spec["checks"]}
+              "revision":result["attempt"],"checks":spec["checks"],"design":spec}
     with connect() as db:
         if job.get("target"):
             source_game(db,job,lock=True)
@@ -92,21 +87,21 @@ def stage(job, result, folder, sprite):
         if existing["quarantined"] or existing["files"]!=specs:
             raise LabError("version_unavailable")
         changed=db.execute("""UPDATE generation_jobs SET status='succeeded',step='done',completed_at=now(),
-                   game_id=%s,version_id=%s,evidence=%s WHERE id=%s AND status='running'""",
-                   (game,version,Jsonb(evidence),job["id"])).rowcount
+                   game_id=%s,version_id=%s,evidence=%s,lease_until=NULL,checkpoint=NULL,events=events || %s WHERE """+OWNER,
+                   (game,version,Jsonb(evidence),Jsonb([uploaded]),job["id"],job["run_id"])).rowcount
         if not changed:
             raise LabError("job_no_longer_running")
 
 
 def source_game(db,job,lock=False):
-    row=db.execute("""SELECT g.id FROM games g JOIN generation_jobs j ON j.game_id=g.id
+    row=db.execute("""SELECT g.id,j.evidence,j.asset_id,j.prompt,v.files,v.prefix,v.metadata FROM games g JOIN generation_jobs j ON j.game_id=g.id
                    JOIN game_versions v ON v.game_id=g.id AND v.id=j.version_id
                    WHERE j.id=%s AND j.owner_id=%s AND g.owner_id=j.owner_id
                    AND g.status<>'withdrawn' AND NOT v.quarantined""" + (" FOR UPDATE OF g,v" if lock else ""),
                    (job["base_job_id"],job["owner_id"])).fetchone()
     if not row:
         raise LabError("version_unavailable")
-    return row["id"]
+    return row
 
 
 def recover(job,folder,sprite):
@@ -119,7 +114,7 @@ def recover(job,folder,sprite):
     if not prev or not prev["evidence"]:
         return False
     ev=prev["evidence"]
-    origin=DATA/job["retry_of"].hex
+    origin=folder_for(job["retry_of"],ev.get("run"))
     rev=ev["revision"]
     path=origin/str(rev)
     try:
@@ -132,24 +127,36 @@ def recover(job,folder,sprite):
     if (report["verdict"]!="pass" or report["bundle_hash"]!=ev["bundle"] or digest(cover)!=ev["cover"]
             or package_digest(bundle(source,sprite))!=ev["bundle"]):
         raise LabError("validation_mismatch")
+    if ev.get("design_hash") and digest(json.dumps(spec,sort_keys=True).encode())!=ev["design_hash"]:
+        raise LabError("validation_mismatch")
     target=folder/str(rev)
     target.mkdir(exist_ok=True)
     for file in (origin/"spec.json",path/"checks.json",path/"live.png",path/"game.js"):
         (folder/file.relative_to(origin)).write_bytes(file.read_bytes())
-    with connect() as db:
-        db.execute("UPDATE generation_jobs SET step='upload' WHERE id=%s",(job["id"],))
-    event(job["id"],"reuse","已核对上次通过验证的游戏包，无需重新调用模型")
+    change(job,"step='upload'")
+    event(job,"reuse","已核对上次通过验证的游戏包，无需重新调用模型")
     stage(job,{"attempt":rev,"spec":spec,"source":source,"report":report},folder,sprite)
     return True
 
 
 def execute(job):
     job_id=job["id"]
-    folder=DATA / job_id.hex
+    folder=folder_for(job_id,job["run_id"])
     folder.mkdir(parents=True,exist_ok=True)
+    base=None
     if job["base_job_id"]:
         with connect() as db:
-            job["target"]=source_game(db,job)
+            row=source_game(db,job)
+            job["target"]=row["id"]
+        if job["is_edit"]:
+            files=row["files"]
+            evidence=row["evidence"]
+            if (job["asset_id"]!=row["asset_id"] or evidence.get("verdict")!="pass"
+                or evidence.get("manifest")!=files["manifest.json"]["sha256"]):
+                raise LabError("version_unavailable")
+            source=read_object(store(),row["prefix"]+"game.js",files["game.js"]).decode()
+            base={"source":source,"design":evidence.get("design") or {
+                **row["metadata"],"initial_idea":row["prompt"],"checks":evidence.get("checks",[])}}
     if flagged(job["prompt"]):
         raise LabError("content_rejected")
     sprite=None
@@ -160,42 +167,69 @@ def execute(job):
                              (job["asset_id"],job["owner_id"])).fetchone()
         sprite=read_object(store(),asset["object_key"],asset["spec"])
         brief += "\n有一张自定义图片，必须将它作为画面内的主要角色、物体或点击目标，绘制于开局和游玩场景中。"
-        event(job_id,"asset","已读取你的图片，将在游戏场景中使用")
+        event(job,"asset","已读取你的图片，将在游戏场景中使用")
     if recover(job,folder,sprite):
         return
-    client=Responses(os.environ.get("PLAYGROUND_ALLOW_HTTP_FOR"))
-    client.on_retry=lambda: event(job_id,"backoff","模型网关暂时不可用，2 秒后重试一次")
+    contract=fingerprint(job,sprite,base)
+    entry,state=restore(job,folder,contract)
+    if job["resumed"]:
+        title={"planner":"策划","review":"规则检查","implement":"编写游戏","edit":"代码修改",
+               "package":"组包","verify":"浏览器试玩","repair":"修复","accept":"保存版本","fail":"确认结果"}
+        event(job,"resume","已从断点恢复，继续"+title[entry],attempt=state["attempt"])
+    class Model:
+        # Restoring a verified package does not require live model credentials.
+        def __init__(self):
+            self.usage=[{} for _ in range(job["model_calls"])]
+            self.client=None
+
+        def ask(self,*args):
+            if not self.client:
+                self.client=Responses(os.environ.get("PLAYGROUND_ALLOW_HTTP_FOR"))
+                self.client.usage=self.usage
+                self.client.reserve=lambda: reserve(job)
+                self.client.on_retry=lambda: event(job,"backoff","模型网关暂时不可用，2 秒后重试一次")
+            return self.client.ask(*args)
+
     def started(step,attempt):
-        with connect() as db:
-            if not db.execute("UPDATE generation_jobs SET step=%s WHERE id=%s AND status='running'",
-                              (step,job_id)).rowcount:
-                raise LabError("inactive_job")
+        change(job,"step=%s",(step,))
         print(f"job={job_id} step={step} repair={attempt}",flush=True)
-    def log(data):
-        step, revision=data["step"],data["revision"]
+
+    def log(data,target=None,current=None):
+        step,revision=data["step"],data["revision"]
         tokens=sum(c.get("total_tokens",0) for c in data["calls"])
         if data.get("failed"):
-            event(job_id,step,"这一步未完成",data["ms"],tokens,revision)
+            event(job,step,"这一步未完成",data["ms"],tokens,revision)
+            return
+        if step in ("accept","fail"):
             return
         note=NOTES[step]
-        if step=="planner" and (folder/"spec.json").exists():
-            spec=read(folder/"spec.json")
+        spec=current["spec"]
+        if step=="planner":
             if flagged(spec["title"],spec["goal"],spec["controls"]):
-                event(job_id,step,"策划未通过内容检查",data["ms"],tokens,revision)
+                event(job,step,"策划未通过内容检查",data["ms"],tokens,revision)
                 raise LabError("content_rejected")
             note=spec["title"]+" · "+spec["goal"]
-        if step=="verify" and (folder/str(revision)/"checks.json").exists():
-            report=read(folder/str(revision)/"checks.json")
+        if step=="review":
+            origin="创意指定" if score_in_brief(brief) is not None else "策划设定"
+            note=f"{origin}通关 {spec['win_score']} 分 · 失败路径 {spec['loss_score']} 分 · 重玩归零"
+            if spec.get("charge_frames"):
+                note+=" · 检查蓄力过短与过长"
+        if step=="edit":
+            diff=difflib.unified_diff(base["source"].splitlines(), current["source"].splitlines(),n=0)
+            changes=[l[0] for l in diff if l.startswith(("+","-")) and not l.startswith(("+++","---"))]
+            note=f"沿用原版代码和素材，增加 {changes.count('+')} 行，移除 {changes.count('-')} 行"
+        if step=="verify":
+            report=current["report"]
             if report["verdict"]=="pass":
-                note="桌面操作、胜负、重玩及触屏检查通过"
+                note="桌面和触屏的胜负、分数、重玩检查通过"
                 if sprite:
                     note+="，已检测到图片绘制"
             else:
                 note="试玩未通过 · "+str(report["issues"][0])[:110]
-        if step in ("accept","fail"):
-            return
-        event(job_id,step,note,data["ms"],tokens,revision)
-    result=graph(client,"custom",brief,folder,log,sprite=sprite,started=started).invoke({"attempt":0})
+        cp=snapshot(job,folder,contract,target,current)
+        event(job,step,note,data["ms"],tokens,revision,cp)
+    result=graph(Model(),"custom",brief,folder,log,sprite=sprite,started=started,
+                 base=base,entry=entry,checkpoint=log).invoke(state)
     if result["status"]!="verified":
         raise LabError("verification_failed")
     started("upload",result["attempt"])
@@ -203,7 +237,9 @@ def execute(job):
 
 
 def explain(err):
-    known={"content_rejected":"内容未通过检查，请修改创意。","upload_failed":"保存失败，可重试上传已验证的版本。",
+    known={"rewrite_not_allowed":"修改范围过大，请拆分改动或选择重新生成。","invalid_checkpoint":"恢复文件已失效，未继续执行，请重新生成。",
+           "edit_unchanged":"本次修改没有改变游戏，请补充具体要求。",
+           "spec_invalid":"未能制定可验证的玩法，请简化操作和计分要求。","content_rejected":"内容未通过检查，请修改创意。","upload_failed":"保存失败，可重试上传已验证的版本。",
            "job_timeout":"生成超过 8 分钟，已停止本次任务。","version_unavailable":"原版本已被隔离或下架。",
            "package_too_large":"游戏包超过大小限制。","recovery_missing":"原任务的临时文件已失效，请新建任务。",
            "model_transport_or_format":"模型连接超时或响应异常，请稍后重试。",
@@ -231,31 +267,30 @@ def timeout(signum,frame):
 
 def main():
     signal.signal(signal.SIGALRM,timeout)
-    with connect() as leader:
-        leader.autocommit=True
-        if not leader.execute("SELECT pg_try_advisory_lock(710410) AS ok").fetchone()["ok"]:
-            raise SystemExit("One generation worker is already active")
-        leader.execute("""UPDATE generation_jobs SET status='failed',completed_at=now(),
-                       error='服务重启中断了生成，请重试。' WHERE status='running'""")
+    with connect() as db:
+        db.autocommit=True
         print("Generation worker ready",flush=True)
         while True:
-            job=leader.execute("""UPDATE generation_jobs SET status='running',step='planner',started_at=now()
-                   WHERE id=(SELECT id FROM generation_jobs WHERE status='pending'
-                             ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1) RETURNING *""").fetchone()
+            job=claim(db)
             if not job:
                 time.sleep(1)
                 continue
             try:
-                signal.alarm(480)
-                execute(job)
-                signal.alarm(0)
+                with heartbeat(job):
+                    if job["elapsed"]>=480:
+                        raise LabError("job_timeout")
+                    signal.alarm(480-job["elapsed"])
+                    try:
+                        execute(job)
+                    finally:
+                        signal.alarm(0)
                 print(f"job={job['id']} succeeded",flush=True)
             except Exception as exc:
-                signal.alarm(0)
                 code=str(exc) if isinstance(exc,LabError) else type(exc).__name__
                 print(f"job={job['id']} failed code={code}",flush=True)
-                leader.execute("""UPDATE generation_jobs SET status='failed',error=%s,error_code=%s,completed_at=now()
-                               WHERE id=%s AND status='running'""",(explain(code),code[:64],job["id"]))
+                db.execute("""UPDATE generation_jobs SET status='failed',error=%s,error_code=%s,
+                           completed_at=now(),lease_until=NULL WHERE """+OWNER,
+                           (explain(code),code[:64],job["id"],job["run_id"]))
 
 
 if __name__=="__main__":

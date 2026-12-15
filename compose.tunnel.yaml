@@ -1,0 +1,46 @@
+# Use with scripts/tunnel.py in its own project. Only the two public origins have ingress.
+name: playground-demo
+
+x-connector: &connector
+  image: cloudflare/cloudflared:2026.12.0@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254
+  restart: "no"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt:
+    - no-new-privileges:true
+  mem_limit: 192m
+  logging:
+    options:
+      max-size: "2m"
+      max-file: "2"
+
+x-origins: &origins
+  PLAYGROUND_WEB_ORIGIN: ${PLAYGROUND_WEB_ORIGIN:-unconfigured}
+  PLAYGROUND_GAME_ORIGIN: ${PLAYGROUND_GAME_ORIGIN:-unconfigured}
+
+services:
+  site-link:
+    <<: *connector
+    networks: [site]
+    command: ["tunnel", "--no-autoupdate", "--url", "http://web:3000"]
+  game-link:
+    <<: *connector
+    networks: [games]
+    command: ["tunnel", "--no-autoupdate", "--url", "http://content:8000"]
+  api:
+    ports: !reset []
+    environment:
+      <<: *origins
+      PLAYGROUND_INVITE: ${PLAYGROUND_INVITE:-}
+  content:
+    ports: !reset []
+    networks: [default, games]
+    environment: *origins
+  web:
+    ports: !reset []
+    networks: [default, site]
+    environment:
+      PLAYGROUND_INVITE_ONLY: "1"
+networks:
+  site:
+  games:

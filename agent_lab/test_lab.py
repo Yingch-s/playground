@@ -54,9 +54,9 @@ class Checks(unittest.TestCase):
                         [["click",1,2],["wait",1000],["wait",1000]]):
             with self.assertRaises(ValueError):
                 OpenSpec.actions(actions)
-        d,t = probes("custom",{"win_path":[["click",1,5]],"loss_path":[["click",1,7]]})
-        self.assertEqual(d[-1][-1],{"phase":"won"})
-        self.assertEqual(t[-1][-1],{"phase":"won"})
+        d,t = probes("custom",{"win_path":[["click",1,5]],"loss_path":[["click",1,7]],"win_score":5,"loss_score":0})
+        self.assertEqual(d[-1][-1],{"phase":"won","score":5})
+        self.assertEqual(t[-1][-1],{"phase":"won","score":5})
 
     def test_api_guard(self):
         with patch("verify.sandbox") as runner:

@@ -132,7 +132,7 @@ def validate(case, path, source, spec=None, *, sprite=None):
             continue
         data = base64.b64decode(images[label], validate=True)
         with Image.open(io.BytesIO(data)) as im:
-            if im.format != "PNG" or im.size != ((640,360) if label=="touch" else (960,540)):
+            if im.format != "PNG" or im.size != ((640,360) if label.startswith("touch") else (960,540)):
                 raise LabError("unexpected_image")
             colors = im.getcolors(1_000_000)
             total = im.width*im.height
@@ -141,7 +141,7 @@ def validate(case, path, source, spec=None, *, sprite=None):
         if len(colors) < 10 or stats[label]["dominant_pct"] > 98:
             issues.append(label+" almost blank frame")
         (path / (label+".png")).write_bytes(data)
-    if images.get("start")==images.get("win"):
+    if images.get("start")==images.get("win") or (case=="custom" and images.get("win")==images.get("loss")):
         issues.append("no change in rendered pixels")
     if case == "harbor" and report["ready"]==3:
         pos = {o["label"]: o.get("boatX") for o in report["observations"]}

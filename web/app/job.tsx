@@ -6,6 +6,7 @@ import {send, RequestError, errorMessage} from "./client-api";
 import {Icon} from "./shared";
 
 export const steps:Record<string,string> = {
+  resume:"恢复进度",review:"确定验收规则",edit:"修改游戏代码",
   backoff:"自动重试",reuse:"复用游戏包",queued:"等待开始",asset:"读取图片",planner:"策划玩法",implement:"编写游戏",package:"组装游戏包",
   verify:"浏览器试玩",repair:"修复游戏",accept:"确认结果",fail:"检查结果",upload:"保存版本",done:"生成完成"
 };
@@ -15,6 +16,7 @@ type Item = {
   version_id:string|null; duration:number; tokens:number|null;
 };
 type Job = Item & {
+  is_edit:boolean; conversation:Pick<Item,"id"|"prompt"|"version_id"|"status">[];
   history:Item[]; base_job_id:string|null; published_version_id:string|null; prefix:string;
   revision:number; tag:string; asset_id:string|null; retry_of:string|null; version_id:string; description:string; controls:string;
   error:string|null; error_code:string|null; events:{step:string;message:string;revision:number;ms:number;tokens:number}[];
@@ -120,7 +122,7 @@ function Publish({job,close}:{job:Job;close:()=>void}) {
   </dialog>;
 }
 
-function Preview({job}:{job:Job}) {
+function Preview({job,prior=false}:{job:Job;prior?:boolean}) {
   const [game,setGame]=useState<Playable>();
   const [ready,setReady]=useState(false);
   const [attempt,setAttempt]=useState(0);
@@ -145,7 +147,8 @@ function Preview({job}:{job:Job}) {
     <div className="between wrap previewBar">
       <div className="row"><button className="linebtn" onClick={replay}><Icon name="restart" size={17}/>重新试玩</button>
         <small>{ready?"已就绪":error?"预览不可用":"加载中"}</small></div>
-      {job.publication==="published" ? <a href={"/play/"+job.game_id} className="primary">打开游玩页</a> :
+      {prior ? <a className="back" href={jobUrl(job.id)}>查看原版本</a> :
+        job.publication==="published" ? <a href={"/play/"+job.game_id} className="primary">打开游玩页</a> :
         <button className="primary" disabled={!ready} onClick={()=>setOpen(true)}>发布游戏</button>}
     </div>
     <h3>怎么玩</h3><p className="dim">{job.controls}</p>
@@ -156,7 +159,7 @@ function Preview({job}:{job:Job}) {
 
 function Regenerate({job}:{job:Job}) {
   const dialog=useRef<HTMLDialogElement>(null);
-  const [prompt,setPrompt]=useState(job.prompt);
+  const [prompt,setPrompt]=useState(job.conversation[0]?.prompt??job.prompt);
   const [file,setFile]=useState<File>();
   const [reuse,setReuse]=useState(!!job.asset_id);
   const [error,setError]=useState("");
@@ -199,12 +202,64 @@ function Regenerate({job}:{job:Job}) {
   </>;
 }
 
+function EarlierPreview({id}:{id:string}) {
+  const {data,error}=useJobs<Job>("jobs/"+id);
+  if (!data) return <Wait error={error}/>;
+  return <Preview job={data} prior/>;
+}
+
+function Compare({job}:{job:Job}) {
+  const [prior,setPrior]=useState(false);
+  if (!job.is_edit||!job.base_job_id) return <Preview job={job}/>;
+  return <>
+    <div className="switchVersion row" aria-label="对比试玩">
+      <button aria-pressed={!prior} onClick={()=>setPrior(false)}>本次修改</button>
+      <button aria-pressed={prior} onClick={()=>setPrior(true)}>修改前</button>
+    </div>
+    {prior?<EarlierPreview id={job.base_job_id}/>:<Preview job={job}/>}
+  </>;
+}
+
+function ContinueEdit({job}:{job:Job}) {
+  const [prompt,setPrompt]=useState("");
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");
+  const request=useRef("");
+  async function submit(e:FormEvent) {
+    e.preventDefault();
+    if(busy||!prompt.trim())return;
+    setBusy(true);
+    setError("");
+    try {
+      request.current ||= crypto.randomUUID();
+      const next=await send<{id:string}>("jobs",{prompt:prompt.trim(),is_edit:true,
+        base_job_id:job.id,request_id:request.current});
+      location.assign(jobUrl(next.id));
+    } catch(err){ setBusy(false); setError(explain(err)); }
+  }
+  return <form onSubmit={submit} className="continueEdit">
+    <label htmlFor="change">继续修改</label>
+    <div className="changeBox">
+      <textarea id="change" placeholder="只描述改动，比如把目标区加宽，其他保持不变…" rows={3}
+        disabled={busy} maxLength={600} value={prompt}
+        onChange={e=>{request.current="";setPrompt(e.target.value);}}/>
+      <div className="between"><small>{prompt.length} / 600</small>
+        <button className="primary" disabled={busy||!prompt.trim()}>
+          <Icon name="sparkle" size={16}/>{busy?"提交中…":"修改并试玩"}</button>
+      </div>
+    </div>
+    <small>模型将读取此版本的代码和规则，可能产生费用。修改另存为草稿。</small>
+    {error&&<p className="formError" role="alert">{error}</p>}
+  </form>;
+}
+
 export function JobView({id}:{id:string}) {
   const {data:job,error}=useJobs<Job>("jobs/"+id);
   const [busy,setBusy]=useState(false);
   const [failure,setFailure]=useState("");
   const retryId=useRef("");
   if (!job) return <Wait error={error}/>;
+  const playable=job.status==="succeeded" && !["quarantined","withdrawn"].includes(job.publication??"");
   async function retry(previous:Job) {
     setBusy(true);
     try {
@@ -218,16 +273,28 @@ export function JobView({id}:{id:string}) {
     <div className="between subhead"><div className="row grow">
       <a className="back" href="/create?library=1" aria-label="返回作品"><Icon name="back"/><span>我的作品</span></a>
       <h2 className="ellipsis">{job.title||"创作工作室"}</h2></div>
-      {job.status==="succeeded" && !["quarantined","withdrawn"].includes(job.publication??"")? <Regenerate job={job}/>:
+      {playable? <Regenerate job={job}/>:
         <a className="linebtn" href="/create"><Icon name="plus" size={16}/>新游戏</a>}</div>
     <div className="jobGrid">
       <aside className="journal">
-        <div className="between"><h3>创作记录</h3><span className="genre">{label(job)}</span></div>
+        <div className="between"><h3>创作对话</h3><span className="genre">{label(job)}</span></div>
         <small className="jobTotals">{running(job)?"已用时":"总耗时"} {cost(job)}{!job.tokens?" · 暂无用量":""}</small>
+        {job.conversation.length>0&&<details className="pastTurns">
+          <summary>之前的对话 · {job.conversation.length} 轮</summary>
+          {job.conversation.map(turn=><div key={turn.id}><p className="brief">{turn.prompt}</p>
+            <a className="back" href={jobUrl(turn.id)}>已生成 · {turn.version_id?.slice(0,8)} <Icon name="right" size={14}/></a>
+          </div>)}
+        </details>}
         <p className="brief">{job.prompt}</p>
+        {playable && <div className="reply">
+          <Icon name="sparkle" size={16}/> {job.is_edit?job.events.find(e=>e.step==="edit")?.message||"修改已完成":"游戏已生成"}，已通过试玩验证。
+        </div>}
+        {playable && <ContinueEdit job={job}/>}
         {job.base_job_id && <a className="back" href={jobUrl(job.base_job_id)}>来源版本 <Icon name="right" size={14}/></a>}
         {job.retry_of && <a className="back" href={jobUrl(job.retry_of)}>查看上次任务</a>}
         {error && <p className="formError">{error}</p>}
+        <details className="agentLog" open={!playable}>
+        <summary>执行记录 · {job.events.length} 条</summary>
         <ol aria-live="polite">
           {job.events.map((e,i)=><li key={i}>
             <strong>{steps[e.step]}{e.step==="repair"?" · 第 "+(e.revision+1)+" 轮":""}</strong>
@@ -237,18 +304,18 @@ export function JobView({id}:{id:string}) {
           </li>)}
           {running(job) && <li className="current">{steps[job.step]}…</li>}
           {job.status==="failed" && <li className="failed">{steps[job.step]}未完成</li>}
-        </ol>
+        </ol></details>
       </aside>
       <div className="tryGame vstack">
-        {job.status==="succeeded" && job.publication!=="withdrawn" && job.publication!=="quarantined" ? <Preview job={job}/> :
+        {playable ? <Compare job={job}/> : running(job) && job.is_edit && job.base_job_id ? <><small role="status">修改期间可继续试玩原版 · {steps[job.step]}</small><EarlierPreview id={job.base_job_id}/></> :
           <div className="stage waiting"><div className="over">
             {running(job) ? <><div className="spinner"/><h3>{job.status==="pending"?"正在排队":"正在"+steps[job.step]}</h3>
               <small>可以离开页面，稍后从「作品」继续查看。</small></>
             : job.status==="failed" ? <><h3>生成失败</h3><p role="alert">{failure || job.error}</p>
-              <button className="primary" disabled={busy} onClick={()=>retry(job)}>{job.error_code==="upload_failed"?"重试上传":"重新生成"}</button></>
+              <button className="primary" disabled={busy} onClick={()=>retry(job)}>{job.error_code==="upload_failed"?"重试上传":job.is_edit?"重试修改":"重新生成"}</button></>
             : <h3>{job.publication==="quarantined"?"此版本已隔离":"作品已下架"}</h3>}
           </div></div>}
-        {!!job.history.length && <details className="history" open={job.history.length>1}>
+        {!!job.history.length && <details className="history" open={job.history.length>1 && window.matchMedia("(min-width: 961px)").matches}>
           <summary>版本历史 · {job.history.length}</summary>
           {job.history.map(v=><a className="versionRow" href={jobUrl(v.id)} key={v.id} aria-current={v.id===job.id?"page":undefined}>
             <div className="grow"><b className="ellipsis">{v.title}</b>

@@ -14,6 +14,19 @@ ORIGIN = "http://" + HOST
 
 
 class Authentication(unittest.TestCase):
+    def test_registration_invite_rejected_before_account_creation(self):
+        from unittest.mock import patch
+        from fastapi import HTTPException
+        import auth
+
+        with patch.object(auth, "INVITE", secrets.token_urlsafe(18)), patch.object(auth, "connect") as connect_mock:
+            for invite in (None, "wrong", "无效邀请码"):
+                payload = auth.Registration(email=self.email, password=self.password, invite=invite)
+                with self.assertRaises(HTTPException) as caught:
+                    auth.register(payload, None, None)
+                self.assertEqual(caught.exception.status_code, 403)
+            connect_mock.assert_not_called()
+
     def setUp(self):
         self.email = "check-" + secrets.token_hex(8) + "@example.com"
         self.other = "check-" + secrets.token_hex(8) + "@example.com"
@@ -136,6 +149,13 @@ class Authentication(unittest.TestCase):
             db.execute("UPDATE users SET role='creator' WHERE email=%s", (self.email,))
         self.call("/api/admin/overview", 403, cookie=first)
 
+    def test_edit_requires_owned_version(self):
+        owner=self.sign()
+        payload={"prompt":"扩大目标区域","is_edit":True,"request_id":str(uuid4())}
+        self.call("/api/jobs",422,payload,owner)
+        self.call("/api/jobs",404,{**payload,"base_job_id":str(uuid4())},owner)
+        self.call("/api/jobs",422,{**payload,"source":"untrusted"},owner)
+
     def test_creation_permissions(self):
         """Exercise job routes without queuing a model request."""
         payload = {"prompt": "test", "request_id": str(uuid4())}
@@ -155,6 +175,9 @@ class Authentication(unittest.TestCase):
             self.assertEqual(self.call(path,cookie=owner)[0]["status"],"failed")
             self.assertEqual(self.call("/api/jobs",cookie=other)[0],[])
             self.call(path,404,cookie=other)
+            edit={**payload,"base_job_id":str(job),"is_edit":True,"request_id":str(uuid4())}
+            self.call("/api/jobs",404,edit,other)
+            self.call("/api/jobs",404,edit,owner)
             self.assertEqual(self.call("/api/jobs",202,payload,owner)[0]["id"],str(job))
             self.call("/api/jobs",409,{**payload,"prompt":"other"},owner)
             self.call("/api/jobs",404,{**payload,"retry_of":str(job)},other)

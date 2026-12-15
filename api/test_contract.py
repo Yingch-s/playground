@@ -12,7 +12,7 @@ from uuid import uuid4
 from psycopg.types.json import Jsonb
 
 from seed import GAME, bundle, describe, encode, examples
-from services import BUCKET, WEB_PORT, connect, digest, read_object, store
+from services import BUCKET, WEB_PORT, configured_origins, connect, digest, read_object, store
 
 API = "http://api:8000/games"
 CONTENT = "http://content:8000"
@@ -72,6 +72,13 @@ def incomplete_game():
 
 
 class Contract(unittest.TestCase):
+    def test_demo_origins_are_explicit_and_separate(self):
+        site, games = "https://demo.example.org", "https://games.example.org"
+        self.assertEqual(configured_origins(site, games), ([site], games))
+        for invalid in [None, site, "http://games.example.org", games + "/path", games + ";", "*"]:
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                configured_origins(site, invalid)
+
     def test_01_published_game(self):
         with connect() as db:
             row = db.execute("SELECT * FROM published_games WHERE id=%s", (GAME,)).fetchone()
@@ -106,9 +113,9 @@ class Contract(unittest.TestCase):
 
     def test_archived_examples(self):
         packages=list(examples())
-        self.assertEqual(len(packages),3)
+        self.assertEqual(len(packages),4)
         self.assertEqual({version for _,_,(version,_,_) in packages[1:]},
-                         {"8ba9ec61a0867940cec1","dd898e98111ce142b98c"})
+                         {"8ba9ec61a0867940cec1","dd898e98111ce142b98c","8c9250a091cec1bfd5a5"})
         for game,_,(version,files,data) in packages:
             manifest=json.loads(data["manifest.json"])
             self.assertEqual((manifest["game"],manifest["version"]),(game,version))
@@ -133,6 +140,8 @@ class Contract(unittest.TestCase):
     def test_03_missing_and_withdrawn(self):
         with incomplete_game() as (game, prefix):
             path = CONTENT + "/" + prefix
+            preview = CONTENT + "/covers/" + prefix.split("/", 1)[1].rstrip("/") + ".webp"
+            self.assertEqual(get(preview)[8:12], b"WEBP")
             self.assertEqual(hidden(path + "assets/mail.svg"), 502)
             self.assertEqual(hidden(path + "game.js"), 200)
             with connect() as db:
@@ -141,6 +150,7 @@ class Contract(unittest.TestCase):
             self.assertEqual(hidden(API + "/" + game), 404)
             self.assertEqual(hidden(path + "game.js"), 404)
             self.assertEqual(hidden(path + "cover.png"), 404)
+            self.assertEqual(hidden(preview), 404)
 
 
 if __name__ == "__main__":

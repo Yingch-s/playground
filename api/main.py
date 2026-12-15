@@ -42,6 +42,13 @@ SELECT_GAME = """
 """
 
 
+def catalog_entry(row):
+    # The catalog may use a lighter rendition without changing the versioned package.
+    if CONTENT_ORIGIN.startswith("https://"):
+        return {**row, "cover": f"/covers/{row['id']}/{row['version']}.webp"}
+    return row
+
+
 @app.get("/health")
 def health():
     with connect() as db:
@@ -53,7 +60,7 @@ def health():
 def games():
     with connect() as db:
         items = db.execute(SELECT_GAME + " ORDER BY published_at DESC, id").fetchall()
-    return {"games": items, "content_port": CONTENT_PORT, "content_origin": CONTENT_ORIGIN}
+    return {"games": [catalog_entry(row) for row in items], "content_port": CONTENT_PORT, "content_origin": CONTENT_ORIGIN}
 
 
 @app.get("/games/{game_id}")
@@ -62,4 +69,4 @@ def game(game_id: str):
         row = db.execute(SELECT_GAME + " WHERE id = %s", (game_id,)).fetchone()
     if not row:
         raise HTTPException(404, "游戏未发布或已下架")
-    return {"game": row, "content_port": CONTENT_PORT, "content_origin": CONTENT_ORIGIN}
+    return {"game": catalog_entry(row), "content_port": CONTENT_PORT, "content_origin": CONTENT_ORIGIN}

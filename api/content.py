@@ -1,9 +1,13 @@
 """Public versions and time-limited, session-bound preview grants."""
 import hashlib
+import io
 import logging
+from functools import lru_cache
 
 from fastapi import FastAPI, HTTPException, Response
 from minio.error import S3Error
+from PIL import Image
+from starlette.middleware.gzip import GZipMiddleware
 from urllib3.exceptions import HTTPError
 
 from services import BUCKET, CONTENT_ORIGIN, ORIGINS, connect, read_object, store
@@ -11,6 +15,8 @@ from services import BUCKET, CONTENT_ORIGIN, ORIGINS, connect, read_object, stor
 app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
 objects = store()
 logger = logging.getLogger("uvicorn.error")
+if CONTENT_ORIGIN.startswith("https://"):
+    app.add_middleware(GZipMiddleware, minimum_size=1200, compresslevel=5)
 
 
 @app.middleware("http")
@@ -33,14 +39,41 @@ def health():
     return {"ok": True}
 
 
-@app.get("/games/{game_id}/{version}/{path:path}")
-def asset(game_id: str, version: str, path: str):
+def published(game_id, version):
     with connect() as db:
-        row = db.execute(
+        return db.execute(
             "SELECT prefix, files FROM published_games WHERE id = %s AND version = %s",
             (game_id, version),
         ).fetchone()
-    return serve(row, path, CONTENT_ORIGIN + "/")
+
+
+@lru_cache(maxsize=32)
+def thumbnail(key, digest, size):
+    body = read_object(objects, key, {"size": size, "sha256": digest})
+    with Image.open(io.BytesIO(body), formats=["PNG"]) as image:
+        image.thumbnail((960, 540), Image.Resampling.LANCZOS)
+        output = io.BytesIO()
+        image.save(output, format="WEBP", quality=78)
+        return output.getvalue()
+
+
+@app.get("/covers/{game_id}/{version}.webp")
+def cover(game_id: str, version: str):
+    # Recheck publication on every request, including on a thumbnail cache hit.
+    row = published(game_id, version)
+    if not row or "cover.png" not in row["files"]:
+        raise HTTPException(404, "版本或文件未发布")
+    spec = row["files"]["cover.png"]
+    try:
+        preview = thumbnail(row["prefix"] + "cover.png", spec["sha256"], spec["size"])
+    except (S3Error, ValueError, HTTPError, OSError) as exc:
+        raise HTTPException(502, "封面暂时不可用") from exc
+    return Response(preview, media_type="image/webp")
+
+
+@app.get("/games/{game_id}/{version}/{path:path}")
+def asset(game_id: str, version: str, path: str):
+    return serve(published(game_id, version), path, CONTENT_ORIGIN + "/")
 
 
 @app.get("/preview/{grant}/games/{game_id}/{version}/{path:path}")

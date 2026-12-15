@@ -138,10 +138,19 @@ CREATE INDEX IF NOT EXISTS jobs_game_idx ON generation_jobs(game_id,created_at D
 CREATE INDEX IF NOT EXISTS jobs_owner_recent ON generation_jobs(owner_id,created_at DESC);
 CREATE INDEX IF NOT EXISTS assets_owner_recent ON assets(owner_id,created_at DESC);
 
+ALTER TABLE generation_jobs ADD COLUMN IF NOT EXISTS is_edit boolean NOT NULL DEFAULT false;
+ALTER TABLE generation_jobs ADD COLUMN IF NOT EXISTS run_id uuid;
+ALTER TABLE generation_jobs ADD COLUMN IF NOT EXISTS lease_until timestamptz;
+ALTER TABLE generation_jobs ADD COLUMN IF NOT EXISTS model_calls integer NOT NULL DEFAULT 0;
+ALTER TABLE generation_jobs ADD COLUMN IF NOT EXISTS checkpoint jsonb;
+CREATE INDEX IF NOT EXISTS jobs_expired ON generation_jobs(lease_until) WHERE status='running';
+
 CREATE OR REPLACE VIEW job_activity AS
-SELECT j.*, round(extract(epoch FROM coalesce(completed_at,now())-created_at))::int AS duration,
+SELECT j.id,j.owner_id,j.request_id,j.prompt,j.asset_id,j.retry_of,j.status,j.step,j.events,j.error,
+       j.game_id,j.version_id,j.evidence,j.created_at,j.started_at,j.completed_at,j.base_job_id,j.error_code,
+       round(extract(epoch FROM coalesce(completed_at,now())-created_at))::int AS duration,
        (SELECT sum((e->>'tokens')::bigint) FROM jsonb_array_elements(events) e
-        WHERE (e->>'tokens')::bigint>0) AS tokens
+        WHERE (e->>'tokens')::bigint>0) AS tokens,j.is_edit
 FROM generation_jobs j;
 
 CREATE TABLE IF NOT EXISTS reports (

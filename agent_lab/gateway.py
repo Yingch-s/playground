@@ -67,6 +67,7 @@ class Responses:
         self.url, self.model, self._key = credentials(allow_http_for)
         self.usage = []
         self.on_retry = None
+        self.reserve = None
 
     def ask(self, role, instructions, data):
         try:
@@ -83,6 +84,8 @@ class Responses:
         if len(self.usage) >= 6:
             raise LabError("model_request_budget")
         start = time.monotonic()
+        if self.reserve:
+            self.reserve()
         record = {"node": role}
         self.usage.append(record)
         payload = json.dumps({"model": self.model, "store": False, "stream": True,

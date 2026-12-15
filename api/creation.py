@@ -82,6 +82,7 @@ class Submission(BaseModel):
     asset_id: UUID | None = None
     retry_of: UUID | None = None
     base_job_id: UUID | None = None
+    is_edit: bool = False
 
 
 @router.post("/jobs", status_code=202)
@@ -99,10 +100,19 @@ def enqueue(db,owner,data):
         if not original or (data.base_job_id and data.base_job_id!=original["base_job_id"]):
             raise HTTPException(404,"未找到可重试任务。")
         data.base_job_id=original["base_job_id"]
+        data.is_edit=original["is_edit"]
+    if data.is_edit and not data.base_job_id:
+        raise HTTPException(422,"请先选择要修改的版本。")
+    if data.is_edit:
+        parent=db.execute("SELECT asset_id FROM generation_jobs WHERE id=%s AND owner_id=%s",
+                          (data.base_job_id,owner)).fetchone()
+        if not parent or (data.asset_id and data.asset_id!=parent["asset_id"]):
+            raise HTTPException(404,"找不到修改来源或素材。")
+        data.asset_id=parent["asset_id"]
     prev = db.execute("SELECT * FROM generation_jobs WHERE owner_id=%s AND request_id=%s",
                       (owner,data.request_id)).fetchone()
     if prev:
-        if any(prev[k]!=getattr(data,k) for k in ("prompt","asset_id","retry_of","base_job_id")):
+        if any(prev[k]!=getattr(data,k) for k in ("prompt","asset_id","retry_of","base_job_id","is_edit")):
             raise HTTPException(409,"请求编号已使用，请重新提交。")
         return {"id":prev["id"]}
     check_text(data.prompt)
@@ -117,14 +127,14 @@ def enqueue(db,owner,data):
     if db.execute("""SELECT count(*) AS n FROM generation_jobs WHERE owner_id=%s
                    AND created_at>now()-interval '1 hour'""",(owner,)).fetchone()["n"]>=10:
         raise HTTPException(429,"每个账号每小时最多发起 10 次生成，含重试。")
-    return db.execute("""INSERT INTO generation_jobs(owner_id,request_id,prompt,asset_id,retry_of,base_job_id)
-        VALUES (%s,%s,%s,%s,%s,%s) RETURNING id""",
-        (owner,data.request_id,data.prompt,data.asset_id,data.retry_of,data.base_job_id)).fetchone()
+    return db.execute("""INSERT INTO generation_jobs(owner_id,request_id,prompt,asset_id,retry_of,base_job_id,is_edit)
+        VALUES (%s,%s,%s,%s,%s,%s,%s) RETURNING id""",
+        (owner,data.request_id,data.prompt,data.asset_id,data.retry_of,data.base_job_id,data.is_edit)).fetchone()
 
 
 SUMMARY="""
     SELECT j.id,j.prompt,j.status,j.created_at,j.step,j.game_id,j.duration,j.tokens,j.version_id,
-           j.base_job_id,j.retry_of,j.completed_at,v.metadata->>'title' AS title,
+           j.base_job_id,j.is_edit,j.retry_of,j.completed_at,v.metadata->>'title' AS title,
            CASE WHEN v.quarantined THEN 'quarantined' WHEN g.status='withdrawn' THEN 'withdrawn'
            WHEN g.published_version_id=j.version_id THEN 'published' WHEN v.released_at IS NOT NULL
            THEN 'history' WHEN v.id IS NOT NULL THEN 'draft' END AS publication
@@ -154,6 +164,17 @@ def job(job_id: UUID,user=Depends(require_user)):
             WHERE j.id=%s AND j.owner_id=%s""",(job_id,user["id"])).fetchone())
         item["history"]=db.execute(SUMMARY+""" WHERE j.game_id=%s AND j.owner_id=%s
                    ORDER BY j.created_at DESC""",(item["game_id"],user["id"])).fetchall()
+        item["conversation"]=db.execute("""
+            WITH RECURSIVE turns AS (
+                SELECT id,base_job_id,is_edit,prompt,version_id,status,0 AS depth
+                FROM generation_jobs WHERE id=%s AND owner_id=%s
+                UNION ALL
+                SELECT j.id,j.base_job_id,j.is_edit,j.prompt,j.version_id,j.status,t.depth+1
+                FROM turns t JOIN generation_jobs j ON j.id=t.base_job_id
+                WHERE t.is_edit AND j.owner_id=%s AND t.depth<30
+            )
+            SELECT id,prompt,version_id,status FROM turns WHERE depth>0 ORDER BY depth DESC""",
+            (job_id,user["id"],user["id"])).fetchall()
         return item
 
 
