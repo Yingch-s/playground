@@ -9,6 +9,7 @@ from urllib3 import PoolManager, Timeout
 BUCKET = os.getenv("BUCKET", "playground")
 WEB_PORT = int(os.getenv("WEB_PORT", "3400"))
 CONTENT_PORT = int(os.getenv("CONTENT_PORT", "3411"))
+CONTENT_ORIGIN = f"http://games.localhost:{CONTENT_PORT}"
 ORIGINS = [f"http://{host}:{WEB_PORT}" for host in ("127.0.0.1", "localhost")]
 
 

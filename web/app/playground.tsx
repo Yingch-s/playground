@@ -1,14 +1,31 @@
 "use client";
 
-import {useEffect, useRef, useState, type CSSProperties} from "react";
+import {useEffect, useRef, useState, type CSSProperties, type ReactNode} from "react";
 import type {Game} from "./catalog";
 import {Credit, Icon} from "./shared";
 import {Player} from "./player";
+import {Account} from "./account";
+import type {User} from "./session";
 
 const key = "playground.favorites.v1";
 const cover = (g: Game) => ({"--cover": 'url("' + g.cover + '")'} as CSSProperties);
 
-export function Playground({games, playing = false}: {games: Game[] | null; playing?: boolean}) {
+type Props = {
+  games: Game[] | null;
+  playing?: boolean;
+  initialUser: User | null;
+  area?: "create" | "admin" | "library";
+  children?: ReactNode;
+};
+
+export function Playground({games, playing = false, initialUser, area, children}: Props) {
+  const [user, setUser] = useState(initialUser);
+  const [destination, setDestination] = useState<"create" | "admin" | "login" | "library" | null>(null);
+  const [notice, setNotice] = useState("");
+  function create() {
+    if (user) location.assign("/create");
+    else setDestination("create");
+  }
   const [query, setQuery] = useState("");
   const [tag, setTag] = useState("全部");
   const [saved, setSaved] = useState<string[]>([]);
@@ -21,6 +38,20 @@ export function Playground({games, playing = false}: {games: Game[] | null; play
     setMobile(true);
     requestAnimationFrame(() => input.current?.focus());
   }
+
+  useEffect(() => {
+    const url = new URL(location.href);
+    const auth = url.searchParams.get("auth");
+    const reason = url.searchParams.get("notice");
+    if (!initialUser && (auth === "create" || auth === "admin")) setDestination(auth);
+    if (reason === "denied") setNotice("仅平台维护者可以访问该页面。");
+    if (reason === "offline") setNotice("账号服务暂时不可用，请稍后再试。");
+    if (auth || reason) {
+      url.searchParams.delete("auth");
+      url.searchParams.delete("notice");
+      history.replaceState(history.state, "", url);
+    }
+  }, [initialUser]);
 
   useEffect(() => {
     try {
@@ -71,7 +102,7 @@ export function Playground({games, playing = false}: {games: Game[] | null; play
     <header className={"top" + (mobile ? " mob" : "")}>
       <a className="logo" href="/"><img src="/icon.svg" alt="" width="41" height="35"/>Playground</a>
       <form className="search" action="/" role="search" onSubmit={e => {
-        if (!playing) { e.preventDefault(); input.current?.blur(); }
+        if (!playing && !area) { e.preventDefault(); input.current?.blur(); }
       }}>
         <Icon name="search" size={18}/>
         <input type="search" name="q" ref={input} placeholder="搜索游戏、标签或创作者"
@@ -82,17 +113,21 @@ export function Playground({games, playing = false}: {games: Game[] | null; play
       </form>
       <div className="row topActions">
         <button className="icon mobileSearch" aria-label="搜索" onClick={showSearch}><Icon name="search"/></button>
-        <button disabled title="创作功能即将开放" className="primary"><Icon name="plus"/>开始创作</button>
-        <button disabled title="账号功能即将开放" className="linebtn">登录</button>
+        {area!=="create" && <button onClick={create} className="primary"><Icon name="plus"/>开始创作</button>}
+        <Account user={user} setUser={setUser} destination={destination} setDestination={setDestination} protectedPage={!!area}/>
       </div>
     </header>
     <nav className="rail" aria-label="主导航">
-      <a href="/" className={!collection?"active":""}><Icon name="explore" size={23}/>发现</a>
-      <button disabled title="创作功能即将开放"><Icon name="wand" size={23}/>创作</button>
-      <button disabled title="作品管理即将开放"><Icon name="stack" size={23}/>作品</button>
+      <a href="/" className={!collection && !area?"active":""}><Icon name="explore" size={23}/>发现</a>
+      {user ? <a href="/create" className={area==="create"?"active":""}><Icon name="wand" size={23}/>创作</a>
+        : <button onClick={create}><Icon name="wand" size={23}/>创作</button>}
+      {user ? <a href="/create?library=1" className={area==="library"?"active":""}><Icon name="stack" size={23}/>作品</a>
+        : <button onClick={()=>setDestination("library")}><Icon name="stack" size={23}/>作品</button>}
       <a href="/#saved" className={collection?"active":""}><Icon name="heart" size={23}/>收藏</a>
     </nav>
-    <main className="main"><div className="page">
+    {notice && <div role="alert" className="notice row">{notice}
+      <button className="icon" aria-label="关闭提示" onClick={()=>setNotice("")}><Icon name="close" size={17}/></button></div>}
+    <main className="main">{area ? (user ? children : null) : <div className="page">
       {!games ? <div className="empty" role="alert"><h2>暂时无法获取游戏</h2>
         <button className="primary" onClick={() => location.reload()}>重新加载</button>
         {playing && <a className="return" href="/">返回发现</a>}</div>
@@ -129,6 +164,6 @@ export function Playground({games, playing = false}: {games: Game[] | null; play
           <h3>{!all.length?"还没有已发布的游戏":collection && !saved.length?"还没有收藏的游戏":"没有找到匹配的游戏"}</h3>
           <a className="return" href="/">浏览全部游戏</a></div>}
       </>}
-    </div></main>
+    </div>}</main>
   </>;
 }

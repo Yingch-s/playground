@@ -1,0 +1,13 @@
+**
+!api/
+api/*
+!api/services.py
+!api/engine/
+api/engine/*
+!api/engine/package*.json
+!agent_lab/
+agent_lab/*
+!agent_lab/worker.txt
+!agent_lab/runtime/
+!agent_lab/runtime/**
+!agent_lab/*.py

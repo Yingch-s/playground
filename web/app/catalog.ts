@@ -19,7 +19,7 @@ export async function published(id?: string): Promise<Game[] | null> {
     if (response.status === 404) return [];
     if (!response.ok) throw Error("HTTP " + response.status);
     const data = await response.json();
-    const origin = "http://127.0.0.1:" + data.content_port;
+    const origin = data.content_origin;
     return (id ? [data.game] : data.games).map((g: Game) => ({
       ...g, cover: origin + g.cover, manifest: origin + g.manifest,
     }));

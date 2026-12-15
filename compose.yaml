@@ -55,6 +55,7 @@ services:
         condition: service_started
   api:
     <<: *backend
+    environment: *storage
     depends_on:
       init:
         condition: service_completed_successfully
@@ -64,13 +65,53 @@ services:
   content:
     <<: *backend
     environment: *storage
-    command: ["uvicorn", "content:app", "--host", "0.0.0.0", "--port", "8000"]
+    command: ["uvicorn", "content:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
     depends_on:
       init:
         condition: service_completed_successfully
     ports:
       - "127.0.0.1:${CONTENT_PORT:-3411}:8000"
     healthcheck: *health
+  runner:
+    build: ./agent_lab/sandbox
+    entrypoint: ["node", "/lab/queue.cjs"]
+    init: true
+    restart: on-failure
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [SYS_CHROOT]
+    security_opt:
+      - no-new-privileges:true
+      - seccomp:./agent_lab/sandbox/seccomp.json
+    environment:
+      HOME: /tmp
+    pids_limit: 128
+    mem_limit: 1g
+    cpus: 2
+    shm_size: 128m
+    tmpfs:
+      - /tmp:size=192m,mode=1777
+    volumes:
+      - checks:/exchange
+  worker:
+    build:
+      context: .
+      dockerfile: agent_lab/Worker.Dockerfile
+    env_file:
+      - path: .env.model.local
+        required: false
+        format: raw
+    environment: *storage
+    restart: on-failure
+    volumes:
+      - checks:/exchange
+      - jobs:/app/artifacts
+    depends_on:
+      init:
+        condition: service_completed_successfully
+      runner:
+        condition: service_started
   web:
     build: ./web
     environment:
@@ -91,3 +132,5 @@ services:
 volumes:
   pg-data:
   objects:
+  jobs:
+  checks:

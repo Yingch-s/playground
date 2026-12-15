@@ -6,7 +6,8 @@ import {Credit, Icon} from "./shared";
 
 type State = "loading" | "ready" | "failed";
 
-function Frame({game, replay}: {game: Game; replay: () => void}) {
+export type Playable = Pick<Game, "id" | "title" | "manifest" | "version">;
+export function Frame({game, replay, onReady}: {game: Playable; replay: () => void; onReady?: (ready:boolean)=>void}) {
   const ref = useRef<HTMLIFrameElement>(null);
   const [entry, setEntry] = useState("");
   const [state, setState] = useState<State>("loading");
@@ -23,6 +24,7 @@ function Frame({game, replay}: {game: Game; replay: () => void}) {
       controller.abort();
       setReason(message);
       setState("failed");
+      onReady?.(false);
     }
     const timer = window.setTimeout(() => fail("加载超时，请检查网络后重试。"), 15000);
     function receive(event: MessageEvent) {
@@ -32,6 +34,7 @@ function Frame({game, replay}: {game: Game; replay: () => void}) {
         case "ready":
           window.clearTimeout(timer);
           setState("ready");
+          onReady?.(true);
           ref.current.focus();
           break;
         case "error":
@@ -61,7 +64,7 @@ function Frame({game, replay}: {game: Game; replay: () => void}) {
       controller.abort();
       window.removeEventListener("message", receive);
     };
-  }, [game]);
+  }, [game, onReady]);
 
   return <>
     {entry && state !== "failed" && <iframe ref={ref} src={entry} title={game.title}

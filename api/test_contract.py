@@ -76,7 +76,10 @@ class Contract(unittest.TestCase):
         with connect() as db:
             row = db.execute("SELECT * FROM published_games WHERE id=%s", (GAME,)).fetchone()
         listing = json.loads(get(API))["games"]
-        detail = json.loads(get(API + "/" + GAME))["game"]
+        response = json.loads(get(API + "/" + GAME))
+        detail = response["game"]
+        origin = response["content_origin"]
+        self.assertEqual(origin, f"http://games.localhost:{response['content_port']}")
         self.assertIn(detail, listing)
         self.assertEqual(row["version"], detail["version"])
         for field in ["cover", "title", "author", "description", "tags", "published_at"]:
@@ -94,7 +97,10 @@ class Contract(unittest.TestCase):
                 with urlopen(CONTENT + "/" + key, timeout=8) as r:
                     self.assertEqual(r.read(), obj)
                     self.assertIn("sandbox allow-scripts", r.headers["Content-Security-Policy"])
+                    self.assertIn("script-src " + origin + "/" + row["prefix"],
+                                  r.headers["Content-Security-Policy"])
                     self.assertNotIn("allow-same-origin", r.headers["Content-Security-Policy"])
+                    self.assertIsNone(r.headers.get("Set-Cookie"))
                 if name != "manifest.json":
                     self.assertEqual(manifest["files"][name]["sha256"], digest(obj))
 
