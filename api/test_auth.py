@@ -1,0 +1,197 @@
+"""Run with docker compose exec -T api python -m unittest -v test_auth."""
+import hashlib
+import json
+import secrets
+import unittest
+from http.client import HTTPConnection
+from http.cookies import SimpleCookie
+from uuid import uuid4
+
+from services import WEB_PORT, connect
+
+HOST = f"127.0.0.1:{WEB_PORT}"
+ORIGIN = "http://" + HOST
+
+
+class Authentication(unittest.TestCase):
+    def setUp(self):
+        self.email = "check-" + secrets.token_hex(8) + "@example.com"
+        self.other = "check-" + secrets.token_hex(8) + "@example.com"
+        self.password = secrets.token_urlsafe(20)
+
+    def tearDown(self):
+        with connect() as db:
+            for email in (self.email, self.other):
+                db.execute("DELETE FROM users WHERE email = %s", (email,))
+                db.execute("DELETE FROM auth_attempts WHERE bucket = %s",
+                           (hashlib.sha256(("email:" + email).encode()).digest(),))
+
+    def call(self, path, expected=200, payload=None, cookie="", method=None, origin=ORIGIN,
+             direct=False, marker=True, html=False):
+        conn = HTTPConnection("api" if direct else "web", 8000 if direct else 3000, timeout=12)
+        headers = {"Host": HOST}
+        if cookie:
+            headers["Cookie"] = cookie
+        if payload is not None:
+            headers.update({"Content-Type": "application/json", "Origin": origin})
+            if marker:
+                headers["X-Playground-Request"] = "1"
+        body = json.dumps(payload).encode() if payload is not None else None
+        try:
+            conn.request(method or ("POST" if body else "GET"), path, body, headers)
+            res = conn.getresponse()
+            text = res.read().decode()
+            self.assertEqual(res.status, expected, f"{path}: unexpected status {res.status}")
+            self.assertFalse(self.password in text, "password exposed in response")
+            self.assertFalse("password_hash" in text or "token_hash" in text)
+            if html:
+                return text, res.headers
+            if expected in (200, 201, 204):
+                self.assertIn("no-store", res.getheader("Cache-Control", ""))
+            return json.loads(text) if text else {}, res.headers
+        finally:
+            conn.close()
+
+    def sign(self, login=False, email=None, cookie=""):
+        account = email or self.email
+        result, headers = self.call("/api/auth/" + ("login" if login else "register"),
+                                    200 if login else 201,
+                                    {"email": account, "password": self.password}, cookie)
+        self.assertEqual(result["user"]["email"], account.strip().lower())
+        self.assertEqual(result["user"]["role"], "creator")
+        record = SimpleCookie(headers["Set-Cookie"])["pg_session"]
+        self.assertTrue(record["httponly"])
+        self.assertEqual(record["samesite"].lower(), "lax")
+        self.assertFalse(record["domain"])
+        self.assertTrue(int(record["max-age"]) > 0)
+        self.assertFalse(record.value in json.dumps(result))
+        return "pg_session=" + record.value
+
+    def test_registration_and_validation(self):
+        self.call("/api/auth/register", 422, {"email": "bad", "password": self.password})
+        self.call("/api/auth/register", 422, {"email": self.email, "password": "short"})
+        self.call("/api/auth/register", 422, {"email": self.email, "password": self.password,
+                                             "role": "maintainer"})
+        self.call("/api/auth/register", 422, {"email": self.email, "password": {"raw": self.password}})
+        self.sign(email="  " + self.email.upper() + " ")
+        self.call("/api/auth/register", 409, {"email": self.email, "password": self.password})
+        with connect() as db:
+            row = db.execute("SELECT password_hash FROM users WHERE email=%s", (self.email,)).fetchone()
+            self.assertTrue(row["password_hash"].startswith("$argon2id$"))
+        errors = []
+        for address in (self.email, self.other):
+            body, _ = self.call("/api/auth/login", 401, {"email": address, "password": "wrong-pass"})
+            errors.append(body["detail"])
+        self.assertEqual(errors[0], errors[1])
+
+    def test_session_rotation_expiry_and_logout(self):
+        original = self.sign()
+        profile, _ = self.call("/api/auth/me", cookie=original)
+        self.assertEqual(profile["user"]["email"], self.email)
+        renewed = self.sign(login=True, cookie=original)
+        self.assertTrue(renewed != original)
+        self.call("/api/create", 401, cookie=original)
+        self.call("/api/create", cookie=renewed)
+        with connect() as db:
+            key = hashlib.sha256(renewed.split("=",1)[1].encode()).digest()
+            self.assertEqual(db.execute("UPDATE sessions SET expires_at=now() WHERE token_hash=%s",
+                                        (key,)).rowcount, 1)
+        self.call("/api/create", 401, cookie=renewed)
+        live = self.sign(login=True)
+        _, headers = self.call("/api/auth/logout", 204, {}, live)
+        self.assertIn("Max-Age=0", headers.get("Set-Cookie", ""))
+        self.call("/api/create", 401, cookie=live)
+        self.assertIsNone(self.call("/api/auth/me", cookie=live)[0]["user"])
+        self.call("/api/auth/logout", 204, {}, live)
+
+    def test_draft_survives_new_session(self):
+        first = self.sign()
+        self.call("/api/create/draft", 200, {"prompt": "森林探险"}, first, "PUT")
+        self.call("/api/auth/logout", 204, {}, first)
+        self.call("/api/create/draft", 401, {"prompt": "修改"}, first, "PUT")
+        fresh = self.sign(login=True)
+        for _ in range(2):
+            studio, _ = self.call("/api/create", cookie=fresh)
+            self.assertEqual(studio["draft"]["prompt"], "森林探险")
+            self.assertEqual(studio["user"]["email"], self.email)
+        self.call("/api/auth/logout", 403, {}, fresh, origin="null")
+        self.call("/api/create", cookie=fresh)
+
+    def test_roles_and_drafts(self):
+        self.call("/api/create", 401)
+        self.call("/api/admin/overview", 401)
+        self.call("/api/create/draft", 401, {"prompt": "test"}, method="PUT")
+        first, second = self.sign(), self.sign(email=self.other)
+        self.call("/api/create/draft", 200, {"prompt": "海岛邮局"}, first, "PUT")
+        self.assertEqual(self.call("/api/create", cookie=first)[0]["draft"]["prompt"], "海岛邮局")
+        self.assertIsNone(self.call("/api/create", cookie=second)[0]["draft"])
+        self.call("/api/create/draft", 422, {"prompt": "x"*601}, first, "PUT")
+        self.call("/api/create/draft", 422, {"prompt": "y", "user_id": 1}, second, "PUT")
+        self.call("/api/admin/overview", 403, cookie=first)
+        with connect() as db:
+            db.execute("UPDATE users SET role='maintainer' WHERE email=%s", (self.email,))
+        self.call("/api/admin/overview", cookie=first)
+        self.call("/api/admin/overview", 403, cookie=second)
+        with connect() as db:
+            db.execute("UPDATE users SET role='creator' WHERE email=%s", (self.email,))
+        self.call("/api/admin/overview", 403, cookie=first)
+
+    def test_creation_permissions(self):
+        """Exercise job routes without queuing a model request."""
+        payload = {"prompt": "test", "request_id": str(uuid4())}
+        self.call("/api/jobs", 401, payload)
+        self.call("/api/jobs", 401)
+        owner, other = self.sign(), self.sign(email=self.other)
+        self.call("/api/jobs", 403, payload, owner, marker=False)
+        self.call("/api/jobs", 422, {**payload, "prompt": " "}, owner)
+        self.call("/api/jobs", 404, {**payload, "asset_id": str(uuid4())}, owner)
+        self.call("/api/assets", 415, {}, owner)
+        with connect() as db:
+            job = db.execute("""INSERT INTO generation_jobs(owner_id,request_id,prompt,status,step)
+                SELECT id,%s,%s,'failed','verify' FROM users WHERE email=%s RETURNING id""",
+                (payload["request_id"],payload["prompt"],self.email)).fetchone()["id"]
+        path = "/api/jobs/" + str(job)
+        try:
+            self.assertEqual(self.call(path,cookie=owner)[0]["status"],"failed")
+            self.assertEqual(self.call("/api/jobs",cookie=other)[0],[])
+            self.call(path,404,cookie=other)
+            self.assertEqual(self.call("/api/jobs",202,payload,owner)[0]["id"],str(job))
+            self.call("/api/jobs",409,{**payload,"prompt":"other"},owner)
+            self.call("/api/jobs",404,{**payload,"retry_of":str(job)},other)
+            for cookie in (owner,other):
+                self.call(path+"/preview",404,{},cookie)
+                self.call(path+"/publish",404,{"title":"test","description":"test","version":"0"*20,
+                                              "tag":"test"},cookie)
+        finally:
+            with connect() as db:
+                db.execute("DELETE FROM generation_jobs WHERE id=%s",(job,))
+
+    def test_page_permissions(self):
+        for page in ("create", "admin"):
+            body, headers = self.call("/" + page, 307, html=True)
+            self.assertEqual(headers.get("Location"), "/?auth=" + page)
+            self.assertNotIn("今天想做什么游戏", body)
+        live = self.sign()
+        page, _ = self.call("/create", cookie=live, html=True)
+        self.assertIn("今天想做什么游戏", page)
+        _, headers = self.call("/admin", 307, cookie=live, html=True)
+        self.assertEqual(headers.get("Location"), "/?notice=denied")
+        with connect() as db:
+            db.execute("UPDATE users SET role='maintainer' WHERE email=%s", (self.email,))
+        self.assertIn("注册账号", self.call("/admin", cookie=live, html=True)[0])
+        self.call("/api/auth/logout", 204, {}, live)
+        self.call("/create", 307, cookie=live, html=True)
+
+    def test_write_origin_and_throttling(self):
+        payload = {"email": self.email, "password": self.password}
+        for direct in (False, True):
+            for origin in ("null", "http://games.localhost:3411", "https://example.com"):
+                self.call("/api/auth/register", 403, payload, origin=origin, direct=direct)
+            self.call("/api/auth/register", 403, payload, marker=False, direct=direct)
+        for _ in range(10):
+            self.call("/api/auth/login", 401, payload)
+        self.call("/api/auth/login", 429, payload)
+
+
+if __name__ == "__main__":
+    unittest.main()
