@@ -10,7 +10,7 @@ RUN pip install --disable-pip-version-check --no-cache-dir --require-hashes -r w
 RUN mkdir -p /exchange /app/artifacts/agent-lab && chown -R 1000:1000 /exchange /app/artifacts
 COPY --from=engine /engine/node_modules/phaser/dist/phaser.min.js /app/api/engine/node_modules/phaser/dist/
 COPY --from=engine /engine/node_modules/phaser/LICENSE.md /app/api/engine/node_modules/phaser/
-COPY api/services.py .
+COPY api/services.py api/policy.py ./
 COPY agent_lab/runtime ./runtime
 COPY agent_lab/*.py ./
 USER 1000:1000

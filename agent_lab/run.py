@@ -111,7 +111,13 @@ def graph(client, case, brief, folder, log, draft_only=False, *, sprite=None, st
             if started:
                 started(name, s["attempt"])
             print(f"{case} [{s['attempt']}] {name}", flush=True)
-            value = fn(s)
+            try:
+                value = fn(s)
+            except Exception:
+                if started:
+                    log({"step":name,"revision":s["attempt"],"ms":round((time.monotonic()-t)*1000),
+                         "calls":client.usage[count:],"failed":True})
+                raise
             log({"step": name, "revision": s["attempt"], "ms": round((time.monotonic()-t)*1000),
                  "calls": client.usage[count:]})
             return value

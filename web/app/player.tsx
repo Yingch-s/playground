@@ -1,6 +1,7 @@
 "use client";
 
 import {useEffect, useRef, useState, type ReactNode} from "react";
+import {send,errorMessage} from "./client-api";
 import type {Game} from "./catalog";
 import {Credit, Icon} from "./shared";
 
@@ -77,7 +78,11 @@ export function Frame({game, replay, onReady}: {game: Playable; replay: () => vo
   </>;
 }
 
-export function Player({game, favorite}: {game: Game; favorite: ReactNode}) {
+export function Player({game, favorite, signedIn, signIn}: {game: Game; favorite: ReactNode; signedIn:boolean; signIn:()=>void}) {
+  const report=useRef<HTMLDialogElement>(null);
+  const [reported,setReported]=useState(false);
+  const [busy,setBusy]=useState(false);
+  const [message,setMessage]=useState("");
   const [attempt, setAttempt] = useState(0);
   const [large, setLarge] = useState(false);
   const stage = useRef<HTMLDivElement>(null);
@@ -107,6 +112,27 @@ export function Player({game, favorite}: {game: Game; favorite: ReactNode}) {
         <Credit game={game} full/><p>{game.description}</p><hr/>
         <h3>怎么玩</h3><p>{game.controls}</p>
         <div className="row">{favorite}<button className="linebtn grow" onClick={replay}><Icon name="restart" size={17}/>重新开始</button></div>
+        <button className="back" disabled={reported} onClick={()=>signedIn?report.current?.showModal():signIn()}>
+          <Icon name="info" size={15}/>{reported?"举报已提交":"举报此版本"}</button>
+        <dialog className="access" ref={report} aria-label="举报此版本">
+          <form className="accessBody vstack" onSubmit={async e=>{
+            e.preventDefault();
+            if(busy)return;
+            setBusy(true);
+            const reason=new FormData(e.currentTarget).get("reason");
+            try{
+              await send("reports",{game_id:game.id,version:game.version,reason});
+              setReported(true);
+              report.current?.close();
+            }catch(err){setMessage(errorMessage(err));}
+            finally{setBusy(false);}
+          }}>
+            <div className="between"><h2>举报此版本</h2><button className="icon" type="button" aria-label="关闭" onClick={()=>report.current?.close()}><Icon name="close"/></button></div>
+            <label className="field">问题说明<textarea className="entry" rows={4} name="reason" required minLength={2} maxLength={240} placeholder="请说明异常或不合适的内容，勿填写个人信息。"/></label>
+            {message&&<small className="formError">{message}</small>}
+            <button disabled={busy} className="primary">提交举报</button>
+          </form>
+        </dialog>
       </aside>
     </div>
   </>;

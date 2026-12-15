@@ -131,7 +131,7 @@ export function Playground({games, playing = false, initialUser, area, children}
       {!games ? <div className="empty" role="alert"><h2>暂时无法获取游戏</h2>
         <button className="primary" onClick={() => location.reload()}>重新加载</button>
         {playing && <a className="return" href="/">返回发现</a>}</div>
-      : playing ? all[0] ? <Player game={all[0]} favorite={heart(all[0])}/>
+      : playing ? all[0] ? <Player game={all[0]} favorite={heart(all[0])} signedIn={!!user} signIn={()=>setDestination("login")}/>
         : <div className="empty"><h2>游戏尚未发布或已下架</h2><a className="return" href="/">返回发现</a></div>
       : <>
         {!term && !collection && hero && <section className="art feature" style={cover(hero)}>

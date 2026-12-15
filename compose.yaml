@@ -95,6 +95,9 @@ services:
     volumes:
       - checks:/exchange
   worker:
+    mem_limit: 768m
+    cpus: 1.5
+    pids_limit: 96
     build:
       context: .
       dockerfile: agent_lab/Worker.Dockerfile

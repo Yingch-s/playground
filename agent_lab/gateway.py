@@ -66,8 +66,20 @@ class Responses:
     def __init__(self, allow_http_for):
         self.url, self.model, self._key = credentials(allow_http_for)
         self.usage = []
+        self.on_retry = None
 
     def ask(self, role, instructions, data):
+        try:
+            return self._request(role,instructions,data)
+        except LabError as exc:
+            if str(exc) not in ("model_http_502","model_http_503","model_http_504") or len(self.usage)>=6:
+                raise
+            if self.on_retry:
+                self.on_retry()
+            time.sleep(2)
+            return self._request(role,instructions,data)
+
+    def _request(self, role, instructions, data):
         if len(self.usage) >= 6:
             raise LabError("model_request_budget")
         start = time.monotonic()

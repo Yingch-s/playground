@@ -9,6 +9,12 @@ const allowed: Record<string, string> = {
   "create/draft": "PUT",
   "admin/overview": "GET",
   "assets": "POST",
+  "reports": "POST",
+  "admin/desk": "GET",
+  "admin/inspect": "POST",
+  "admin/candidate": "POST",
+  "admin/actions": "POST",
+  "admin/retry": "POST",
 };
 
 const noStore = {"Cache-Control": "private, no-store"};

@@ -44,3 +44,14 @@
   .previewBar button,.creation .linebtn{padding:0 13px;font-size:13px;min-height:36px}
   .feature h1{max-width:78vw}
 }
+.revisionDialog input[type=checkbox]{width:auto;accent-color:var(--aqua)}
+.jobTotals{display:block;margin-top:9px;font-variant-numeric:tabular-nums}
+.journal .back{margin-right:12px}
+.history{padding:15px 18px;border:1px solid var(--line);background:var(--panel);border-radius:16px;margin-top:8px}
+.history summary{cursor:pointer;font-weight:650}
+.versionRow{display:flex;width:100%;padding:12px;gap:12px;margin:8px 0;border-radius:11px}
+.versionRow b,.versionRow small,.versionRow code{display:block}
+.versionRow small{font-weight:400;margin-top:4px}
+.versionRow code{color:#93abd1;font-size:12px}
+.versionRow[aria-current],.versionRow:hover{background:#142944}
+.versionRow[aria-current] b{color:var(--aqua)}

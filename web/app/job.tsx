@@ -5,21 +5,26 @@ import {Frame, type Playable} from "./player";
 import {send, RequestError, errorMessage} from "./client-api";
 import {Icon} from "./shared";
 
-const steps:Record<string,string> = {
-  queued:"等待开始",asset:"读取图片",planner:"策划玩法",implement:"编写游戏",package:"组装游戏包",
+export const steps:Record<string,string> = {
+  backoff:"自动重试",reuse:"复用游戏包",queued:"等待开始",asset:"读取图片",planner:"策划玩法",implement:"编写游戏",package:"组装游戏包",
   verify:"浏览器试玩",repair:"修复游戏",accept:"确认结果",fail:"检查结果",upload:"保存版本",done:"生成完成"
 };
 type Item = {
   id:string; prompt:string; created_at:string; status:"pending"|"running"|"failed"|"succeeded";
-  step:string; game_id:string; title:string; publication:"draft"|"published"|"withdrawn"|null;
+  step:string; game_id:string; title:string; publication:"draft"|"history"|"quarantined"|"published"|"withdrawn"|null;
+  version_id:string|null; duration:number; tokens:number|null;
 };
 type Job = Item & {
-  asset_id:string|null; retry_of:string|null; version_id:string; description:string; controls:string;
-  error:string|null; events:{step:string;message:string;revision:number;ms:number;tokens:number}[];
+  history:Item[]; base_job_id:string|null; published_version_id:string|null; prefix:string;
+  revision:number; tag:string; asset_id:string|null; retry_of:string|null; version_id:string; description:string; controls:string;
+  error:string|null; error_code:string|null; events:{step:string;message:string;revision:number;ms:number;tokens:number}[];
 };
 const running = (item:Item)=>item.status==="running" || item.status==="pending";
 const label = (item:Item)=>running(item)?steps[item.step]:item.status==="failed"?"生成失败":
-  item.publication==="published"?"已发布":item.publication==="withdrawn"?"已下架":"待发布";
+  item.publication==="published"?"已发布":item.publication==="withdrawn"?"已下架":
+    item.publication==="quarantined"?"已隔离":item.publication==="history"?"历史版本":"待发布";
+export const duration=(seconds:number)=>seconds>=60?Math.floor(seconds/60)+" 分 "+seconds%60+" 秒":seconds+" 秒";
+const cost=(i:Item)=>duration(i.duration)+(i.tokens?" · "+i.tokens.toLocaleString()+" tokens":"");
 const jobUrl = (id:string)=>"/create?job="+id;
 function explain(err:unknown) {
   if (err instanceof RequestError && err.status===401) location.replace("/?auth=create");
@@ -59,14 +64,15 @@ function Wait({error}:{error:string}) {
 export function Library() {
   const {data,error}=useJobs<Item[]>("jobs");
   if (!data) return <Wait error={error}/>;
+  const recent=data.filter((item,index)=>!item.game_id||data.findIndex(j=>j.game_id===item.game_id)===index);
   return <section className="page works">
     <div className="between subhead"><h1>我的作品</h1>
       <a className="linebtn" href="/create"><Icon name="plus" size={16}/>新游戏</a></div>
     {error && <p className="formError">{error}</p>}
-    {data.length ? data.map(item=><a className="work" key={item.id} href={jobUrl(item.id)}>
+    {recent.length ? recent.map(item=><a className="work" key={item.id} href={jobUrl(item.id)}>
       <span className="workIcon"><Icon name={running(item)?"clock":item.publication==="published"?"play":"folder"}/></span>
       <div className="grow"><h3 className="ellipsis">{item.title||item.prompt}</h3>
-        <small>{new Date(item.created_at).toLocaleString("zh-CN")}</small></div>
+        <small>{new Date(item.created_at).toLocaleString("zh-CN")} · {cost(item)}</small></div>
       <span className={item.status==="failed"?"formError":"cyan"}>{label(item)}</span>
       <Icon name="right" size={17}/>
     </a>): <div className="empty"><Icon name="stack" size={38}/><h3>还没有作品</h3>
@@ -89,7 +95,7 @@ function Publish({job,close}:{job:Job;close:()=>void}) {
     setBusy(true);
     const fields=Object.fromEntries(new FormData(e.currentTarget));
     try {
-      const result=await send<{game_id:string}>("jobs/"+job.id+"/publish",{...fields,version:job.version_id});
+      const result=await send<{game_id:string}>("jobs/"+job.id+"/publish",{...fields,version:job.version_id,revision:job.revision});
       location.assign("/play/"+result.game_id);
     } catch(err) {
       setBusy(false);
@@ -104,7 +110,8 @@ function Publish({job,close}:{job:Job;close:()=>void}) {
       <form className="vstack" onSubmit={publish}>
         <label className="field">游戏名<input className="entry" name="title" required defaultValue={job.title.slice(0,40)} maxLength={40}/></label>
         <label className="field">简介<textarea className="entry" rows={3} name="description" required defaultValue={job.description.slice(0,200)} maxLength={200}/></label>
-        <label className="field">标签<input className="entry" name="tag" required defaultValue="休闲" maxLength={12}/></label>
+        <label className="field">标签<input className="entry" name="tag" required defaultValue={job.tag||"休闲"} maxLength={12}/></label>
+        {job.published_version_id && <p className="dim">将替换当前公开版本。原版本仍可在历史中查看。</p>}
         <small>发布后，所有人都能在发现页游玩此版本{job.asset_id?"，并看到游戏中使用的图片":""}。</small>
         {error && <p role="alert" className="formError">{error}</p>}
         <button className="primary" disabled={busy}>{busy?"正在发布…":"确认发布"}</button>
@@ -142,8 +149,53 @@ function Preview({job}:{job:Job}) {
         <button className="primary" disabled={!ready} onClick={()=>setOpen(true)}>发布游戏</button>}
     </div>
     <h3>怎么玩</h3><p className="dim">{job.controls}</p>
-    <small>版本 {job.version_id}</small>
+    <small>产物路径 <code>{job.prefix}manifest.json</code></small>
     {open && ready && <Publish job={job} close={()=>setOpen(false)}/>}
+  </>;
+}
+
+function Regenerate({job}:{job:Job}) {
+  const dialog=useRef<HTMLDialogElement>(null);
+  const [prompt,setPrompt]=useState(job.prompt);
+  const [file,setFile]=useState<File>();
+  const [reuse,setReuse]=useState(!!job.asset_id);
+  const [error,setError]=useState("");
+  const [busy,setBusy]=useState(false);
+  const request=useRef("");
+  const uploaded=useRef<string|null>(null);
+  useEffect(()=>{request.current="";},[prompt,file,reuse]);
+  async function submit(e:FormEvent) {
+    e.preventDefault();
+    if(busy)return;
+    if(file&&file.size>5242880)return setError("图片不能超过 5 MB。");
+    setBusy(true);
+    setError("");
+    try {
+      request.current ||= crypto.randomUUID();
+      if(file&&!uploaded.current) uploaded.current=(await send<{id:string}>("assets",file)).id;
+      const next=await send<{id:string}>("jobs",{prompt,base_job_id:job.id,
+        asset_id:file?uploaded.current:reuse?job.asset_id:null,request_id:request.current});
+      location.assign(jobUrl(next.id));
+    } catch(err){setBusy(false); setError(explain(err));}
+  }
+  return <>
+    <button className="linebtn" onClick={()=>dialog.current?.showModal()}><Icon name="wand" size={16}/>重新生成</button>
+    <dialog ref={dialog} className="access revisionDialog" aria-labelledby="rev-title" onCancel={e=>{if(busy)e.preventDefault();}}>
+      <form className="accessBody vstack" onSubmit={submit}>
+        <div className="between"><h2 id="rev-title">生成新版本</h2>
+          <button className="icon" disabled={busy} type="button" aria-label="关闭" onClick={()=>dialog.current?.close()}><Icon name="close"/></button></div>
+        <label className="field">完整创意<textarea className="entry" rows={5} maxLength={600} value={prompt}
+          disabled={busy} onChange={e=>setPrompt(e.target.value)}/></label>
+        <label className="field">{job.asset_id?"更换图片":"添加图片"}（可选）
+          <input className="entry" disabled={busy} type="file" accept="image/png,image/jpeg,image/webp"
+           onChange={e=>{uploaded.current=null;setFile(e.target.files?.[0]);}}/></label>
+        {job.asset_id&&!file&&<label className="row"><input type="checkbox" checked={reuse} disabled={busy}
+          onChange={e=>setReuse(e.target.checked)}/>沿用此版本的图片</label>}
+        <small>根据这段文字重新设计游戏，可能产生模型费用。新版本先存为草稿，当前公开版本保持不变。</small>
+        {error&&<p className="formError">{error}</p>}
+        <button disabled={!prompt.trim()||busy} className="primary">{busy?"正在提交…":"生成新版本"}</button>
+      </form>
+    </dialog>
   </>;
 }
 
@@ -166,11 +218,14 @@ export function JobView({id}:{id:string}) {
     <div className="between subhead"><div className="row grow">
       <a className="back" href="/create?library=1" aria-label="返回作品"><Icon name="back"/><span>我的作品</span></a>
       <h2 className="ellipsis">{job.title||"创作工作室"}</h2></div>
-      <a className="linebtn" href="/create"><Icon name="plus" size={16}/>新游戏</a></div>
+      {job.status==="succeeded" && !["quarantined","withdrawn"].includes(job.publication??"")? <Regenerate job={job}/>:
+        <a className="linebtn" href="/create"><Icon name="plus" size={16}/>新游戏</a>}</div>
     <div className="jobGrid">
       <aside className="journal">
         <div className="between"><h3>创作记录</h3><span className="genre">{label(job)}</span></div>
+        <small className="jobTotals">{running(job)?"已用时":"总耗时"} {cost(job)}{!job.tokens?" · 暂无用量":""}</small>
         <p className="brief">{job.prompt}</p>
+        {job.base_job_id && <a className="back" href={jobUrl(job.base_job_id)}>来源版本 <Icon name="right" size={14}/></a>}
         {job.retry_of && <a className="back" href={jobUrl(job.retry_of)}>查看上次任务</a>}
         {error && <p className="formError">{error}</p>}
         <ol aria-live="polite">
@@ -185,14 +240,23 @@ export function JobView({id}:{id:string}) {
         </ol>
       </aside>
       <div className="tryGame vstack">
-        {job.status==="succeeded" && job.publication!=="withdrawn" ? <Preview job={job}/> :
+        {job.status==="succeeded" && job.publication!=="withdrawn" && job.publication!=="quarantined" ? <Preview job={job}/> :
           <div className="stage waiting"><div className="over">
             {running(job) ? <><div className="spinner"/><h3>{job.status==="pending"?"正在排队":"正在"+steps[job.step]}</h3>
               <small>可以离开页面，稍后从「作品」继续查看。</small></>
             : job.status==="failed" ? <><h3>生成失败</h3><p role="alert">{failure || job.error}</p>
-              <button className="primary" disabled={busy} onClick={()=>retry(job)}>重新生成</button></>
-            : <h3>作品已下架</h3>}
+              <button className="primary" disabled={busy} onClick={()=>retry(job)}>{job.error_code==="upload_failed"?"重试上传":"重新生成"}</button></>
+            : <h3>{job.publication==="quarantined"?"此版本已隔离":"作品已下架"}</h3>}
           </div></div>}
+        {!!job.history.length && <details className="history" open={job.history.length>1}>
+          <summary>版本历史 · {job.history.length}</summary>
+          {job.history.map(v=><a className="versionRow" href={jobUrl(v.id)} key={v.id} aria-current={v.id===job.id?"page":undefined}>
+            <div className="grow"><b className="ellipsis">{v.title}</b>
+              <small>{new Date(v.created_at).toLocaleString("zh-CN")} · {cost(v)}</small>
+              <code>{v.version_id}</code></div>
+            <span className="genre">{label(v)}</span><Icon name="right" size={15}/></a>)}
+          <small>打开任意可用版本，试玩后可以发布为当前版本。</small>
+        </details>}
       </div>
     </div>
   </section>;

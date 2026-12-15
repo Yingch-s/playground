@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from agents import OpenSpec, apply_edits
 from cases import BRIEFS, probes
-from gateway import LabError, decode
+from gateway import LabError, Responses, decode
 from run import graph
 from verify import validate
 
@@ -23,6 +23,23 @@ class Checks(unittest.TestCase):
         self.assertEqual(decode(json.dumps(result).encode(),"application/json")[0],"done")
         with self.assertRaises(LabError):
             decode(b"data: [DONE]\n\n","text/event-stream")
+
+    @patch("gateway.time.sleep")
+    def test_transient_and_permanent_failures(self,sleep):
+        with patch("gateway.credentials",return_value=(None,"test","no-credential")):
+            client=Responses(None)
+        with patch.object(client,"_request",side_effect=[LabError("model_http_503"),"done"]) as call:
+            self.assertEqual(client.ask("plan","",{}),"done")
+            self.assertEqual(call.call_count,2)
+            sleep.assert_called_once_with(2)
+        for code,expected in (("model_http_401",1),("model_http_429",1),("model_http_502",2)):
+            with patch.object(client,"_request",side_effect=LabError(code)) as call:
+                with self.assertRaises(LabError):
+                    client.ask("plan","",{})
+                self.assertEqual(call.call_count,expected)
+        client.usage=[{}]*6
+        with self.assertRaisesRegex(LabError,"model_request_budget"):
+            client.ask("plan","",{})
 
     def test_patch_scope(self):
         raw = json.dumps({"edits":[{"before":"x","after":"y"}]})

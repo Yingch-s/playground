@@ -70,12 +70,20 @@ BEGIN
     END IF;
 END $$;
 
+ALTER TABLE game_versions ADD COLUMN IF NOT EXISTS quarantined boolean NOT NULL DEFAULT false;
+ALTER TABLE game_versions ADD COLUMN IF NOT EXISTS metadata jsonb NOT NULL DEFAULT '{}';
+ALTER TABLE game_versions ADD COLUMN IF NOT EXISTS released_at timestamptz;
+ALTER TABLE games ADD COLUMN IF NOT EXISTS revision integer NOT NULL DEFAULT 0;
+UPDATE game_versions v SET metadata=jsonb_build_object('title',g.title,'description',g.description,
+    'controls',g.controls,'tags',g.tags), released_at=CASE WHEN g.published_version_id=v.id THEN g.published_at END
+FROM games g WHERE v.game_id=g.id AND v.metadata='{}';
+
 CREATE OR REPLACE VIEW published_games AS
 SELECT g.id, g.title, g.author, g.description, g.tags, g.controls, g.published_at,
        v.id AS version, v.prefix, v.files
 FROM games g JOIN game_versions v
   ON (g.id, g.published_version_id) = (v.game_id, v.id)
-WHERE g.status = 'published';
+WHERE g.status = 'published' AND NOT v.quarantined;
 
 ALTER TABLE games ADD COLUMN IF NOT EXISTS owner_id uuid REFERENCES users(id);
 
@@ -121,4 +129,33 @@ CREATE TABLE IF NOT EXISTS preview_grants (
     version_id text NOT NULL,
     expires_at timestamptz NOT NULL,
     FOREIGN KEY (game_id,version_id) REFERENCES game_versions(game_id,id)
+);
+
+ALTER TABLE generation_jobs ADD COLUMN IF NOT EXISTS base_job_id uuid REFERENCES generation_jobs(id);
+ALTER TABLE generation_jobs ADD COLUMN IF NOT EXISTS error_code text;
+ALTER TABLE preview_grants ADD COLUMN IF NOT EXISTS revision integer NOT NULL DEFAULT 0;
+CREATE INDEX IF NOT EXISTS jobs_game_idx ON generation_jobs(game_id,created_at DESC);
+CREATE INDEX IF NOT EXISTS jobs_owner_recent ON generation_jobs(owner_id,created_at DESC);
+CREATE INDEX IF NOT EXISTS assets_owner_recent ON assets(owner_id,created_at DESC);
+
+CREATE OR REPLACE VIEW job_activity AS
+SELECT j.*, round(extract(epoch FROM coalesce(completed_at,now())-created_at))::int AS duration,
+       (SELECT sum((e->>'tokens')::bigint) FROM jsonb_array_elements(events) e
+        WHERE (e->>'tokens')::bigint>0) AS tokens
+FROM generation_jobs j;
+
+CREATE TABLE IF NOT EXISTS reports (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    reporter uuid NOT NULL REFERENCES users(id),
+    game_id text NOT NULL, version_id text NOT NULL,
+    reason text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(),
+    resolved_at timestamptz, resolution text,
+    FOREIGN KEY(game_id,version_id) REFERENCES game_versions(game_id,id)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS reports_open ON reports(reporter,game_id,version_id) WHERE resolved_at IS NULL;
+CREATE TABLE IF NOT EXISTS maintenance_log (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    actor uuid NOT NULL, action text NOT NULL, reason text NOT NULL,
+    game_id text, version_id text, job_id uuid, new_job_id uuid, report_id uuid,
+    created_at timestamptz NOT NULL DEFAULT now()
 );

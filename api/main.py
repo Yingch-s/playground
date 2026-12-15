@@ -4,6 +4,7 @@ from fastapi.responses import JSONResponse
 
 import auth
 import creation
+import maintenance
 import workspace
 from services import CONTENT_ORIGIN, CONTENT_PORT, connect
 
@@ -11,6 +12,7 @@ app = FastAPI(title="Playground")
 app.include_router(auth.router)
 app.include_router(workspace.router)
 app.include_router(creation.router)
+app.include_router(maintenance.router)
 
 
 @app.middleware("http")

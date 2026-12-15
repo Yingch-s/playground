@@ -52,7 +52,7 @@ def preview(grant: str, game_id: str, version: str, path: str):
             JOIN games g ON g.id=p.game_id AND g.owner_id=s.user_id
             JOIN game_versions v ON (v.game_id,v.id)=(p.game_id,p.version_id)
             WHERE p.grant_hash=%s AND p.game_id=%s AND p.version_id=%s
-              AND p.expires_at>now() AND s.expires_at>now() AND g.status<>'withdrawn'
+              AND p.expires_at>now() AND s.expires_at>now() AND g.status<>'withdrawn' AND NOT v.quarantined AND g.revision=p.revision
         """, (hashlib.sha256(grant.encode()).digest(),game_id,version)).fetchone()
     return serve(row, path, f"{CONTENT_ORIGIN}/preview/{grant}/")
 

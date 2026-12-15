@@ -1,0 +1,53 @@
+.adminPage{max-width:1440px}
+.adminPage>div:first-child{margin:11px 0 25px}
+.deskStats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px;margin-bottom:22px}
+.deskStats>div,.deskPanel{background:var(--panel);border:1px solid var(--line);border-radius:18px;min-width:0}
+.deskStats>div{background:linear-gradient(145deg,#132139,#0c172a);padding:18px 21px}
+.deskStats b{display:block;font:700 clamp(24px,2.3vw,35px)/1.5 "Segoe UI",sans-serif;letter-spacing:-.7px;overflow-wrap:anywhere}
+.deskStats>div:first-child b{color:var(--aqua)}
+.deskStats span{font-size:14px;color:#bfcee4}
+.deskTabs{margin-bottom:12px}
+.deskGrid{display:grid;grid-template-columns:minmax(300px,37%) minmax(0,1fr);gap:20px;align-items:start;margin-top:13px}
+.deskPanel{padding:14px}
+.deskSearch{border-radius:12px;background:#071327;padding:8px 11px;color:var(--muted);font-size:14px}
+.deskSearch input{color:white}
+.deskSearch select{background:#162741;border:0;border-radius:6px;font-size:13px;padding:5px 7px}
+.deskRows{margin-top:10px;overflow:auto;max-height:59dvh}
+.deskRows button{display:flex;text-align:left;width:100%;padding:14px 12px;border-radius:12px;border:1px solid transparent}
+.deskRows button:hover{background:#16233b}
+.deskRows .chosen{background:#103048;border-color:#1c5970}
+.deskRows .chosen b{color:var(--aqua)}
+.deskRows b,.deskRows small{display:block}
+.deskRows small{font-weight:400;margin-top:5px}
+.deskRows .alertTag{background:#522d38;color:#ffbab4}
+.deskCount{display:block;padding:14px 8px 0}
+.detail{padding:23px;gap:14px;overflow-wrap:anywhere}
+.detail p{line-height:1.8}
+.detail code{display:block;color:#92b2d4;font-size:12px;overflow-wrap:anywhere}
+.detail .linebtn{min-height:36px;font-size:13px;padding:0 15px}
+.detail .danger{color:#ffb8ac;border-color:#783b4b}
+.detail .row{gap:9px}
+.stepLine{font-size:14px;color:#d8e4ff}
+.complaint{white-space:pre-wrap;background:#182742;border-radius:12px;padding:13px 18px}
+.fileCheck{border-top:1px solid var(--line);padding-top:15px}
+.fileCheck code{margin:8px 0}
+.fileCheck img{width:min(100%,380px);display:block;border-radius:12px;margin:15px 0}
+.fileCheck p{font-size:13px;margin-bottom:7px}
+.fileCheck details{padding:9px 0;font-size:14px;border-bottom:1px solid var(--line)}
+.fileCheck summary{cursor:pointer}
+.fileCheck summary small{float:right}
+@media(max-width:1020px){
+ .deskStats{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .deskStats>div{padding:12px 15px}
+ .deskGrid{grid-template-columns:minmax(0,1fr);gap:13px}
+ .deskRows{max-height:245px}
+}
+@media(max-width:720px){
+ .adminPage h1{font-size:23px}.adminPage>div:first-child{margin-bottom:17px}
+ .deskStats small,.adminPage>div:first-child small{font-size:11px}
+ .deskStats{margin-bottom:15px}.deskTabs{gap:2px}
+ .deskTabs .tabs{gap:0}.deskTabs .tabs button{font-size:12px;padding:0 8px}
+ .deskTabs .icon{width:31px}
+ .deskPanel{padding:12px}.detail{padding:17px}
+ .deskRows button{padding:10px 9px}.deskRows{max-height:205px}
+}

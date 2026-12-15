@@ -11,7 +11,7 @@ from uuid import uuid4
 
 from psycopg.types.json import Jsonb
 
-from seed import GAME, bundle, describe, encode
+from seed import GAME, bundle, describe, encode, examples
 from services import BUCKET, WEB_PORT, connect, digest, read_object, store
 
 API = "http://api:8000/games"
@@ -103,6 +103,18 @@ class Contract(unittest.TestCase):
                     self.assertIsNone(r.headers.get("Set-Cookie"))
                 if name != "manifest.json":
                     self.assertEqual(manifest["files"][name]["sha256"], digest(obj))
+
+    def test_archived_examples(self):
+        packages=list(examples())
+        self.assertEqual(len(packages),3)
+        self.assertEqual({version for _,_,(version,_,_) in packages[1:]},
+                         {"8ba9ec61a0867940cec1","dd898e98111ce142b98c"})
+        for game,_,(version,files,data) in packages:
+            manifest=json.loads(data["manifest.json"])
+            self.assertEqual((manifest["game"],manifest["version"]),(game,version))
+            self.assertEqual(set(files),set(manifest["files"])|{"manifest.json"})
+            for name,spec in files.items():
+                self.assertEqual(describe(name,data[name]),spec)
 
     def test_02_unlisted_paths(self):
         game = json.loads(get(API + "/" + GAME))["game"]

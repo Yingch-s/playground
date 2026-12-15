@@ -2,6 +2,7 @@
 !api/
 api/*
 !api/services.py
+!api/policy.py
 !api/engine/
 api/engine/*
 !api/engine/package*.json
