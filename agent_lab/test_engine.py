@@ -9,8 +9,8 @@ from unittest.mock import patch
 from uuid import uuid4
 
 import jobs
-from agents import OpenSpec, apply_edits
-from gateway import LabError
+from agents import MAX_EDITS, MAX_SCRIPT_BYTES, OpenSpec, apply_edits, generate
+from gateway import LabError, MAX_MODEL_CALLS
 from rules import actions, checks, freeze, score_in_brief
 from run import graph
 
@@ -86,6 +86,100 @@ class Rules(TestCase):
         self.assertEqual(model.roles,["plan","edit","repair"])
         self.assertEqual(result["source"],"fixed game")
         self.assertEqual(result["status"],"verified")
+
+
+class PatchClient:
+    def __init__(self, *replies):
+        self.replies = iter(replies)
+        self.requests, self.retries, self.usage = [], [], []
+
+    def ask(self, role, instructions, data):
+        self.requests.append((role, instructions, data))
+        self.usage.append({"node": role})
+        answer = next(self.replies)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    def on_patch_retry(self, reason, fallback):
+        self.retries.append((reason, fallback))
+
+
+class EditRecovery(TestCase):
+    base = "function createGame(){let score=1; return {state(){return {score}}}}"
+    change = {"before":"score=1","after":"score=2"}
+    good = json.dumps({"edits":[change]})
+
+    def revise(self, client, editing=True):
+        return generate(client, "change the score", spec(), self.base, editing=editing)
+
+    def test_correct_invalid_patch_from_clean_base(self):
+        invalid = [
+            ("{broken", "json"),
+            (json.dumps({"edits":[self.change], "untrusted":"sensitive"}), "schema"),
+            (json.dumps({"edits":[]}), "count"),
+            (json.dumps({"edits":[self.change]*(MAX_EDITS+1)}), "count"),
+            (json.dumps({"edits":[self.change,self.change]}), "patch_context_not_unique"),
+            (json.dumps({"edits":[{"before":"score","after":"points"}]}), "patch_context_not_unique"),
+            (json.dumps({"edits":[{"before":"score=1","after":"score=1"}]}), "edit_unchanged"),
+        ]
+        for raw, reason in invalid:
+            with self.subTest(reason=reason):
+                client = PatchClient(raw, self.good)
+                self.assertEqual(self.revise(client), self.base.replace("score=1","score=2"))
+                self.assertEqual(client.retries, [(reason,False)])
+                self.assertEqual([r[0] for r in client.requests], ["edit","edit"])
+                for _, guide, data in client.requests:
+                    self.assertIn(f"1 to {MAX_EDITS}", guide)
+                    self.assertNotIn("Return ONLY ordinary modern JavaScript", guide)
+                    self.assertNotIn("win_path", data["plan"])
+                    self.assertEqual(data["source"], self.base)
+                self.assertIn("correction", client.requests[1][2])
+                self.assertNotIn("sensitive", str(client.requests[1]))
+
+    def test_full_source_recovery(self):
+        source = self.base.replace("score=1","score=2")
+        client = PatchClient("{", "{}", "```JS\n"+source+"\n```")
+        self.assertEqual(self.revise(client), source)
+        self.assertEqual(client.retries, [("json",False),("schema",True)])
+        role, _, payload = client.requests[-1]
+        self.assertEqual(role, "edit_source")
+        self.assertEqual(payload, client.requests[0][2])
+
+    def test_invalid_full_source_never_accepted(self):
+        for source, error in [
+            (self.good,"edit_source_format"), (self.base,"edit_unchanged"),
+            (self.base.replace(" ","  "),"edit_unchanged"),
+            ("function createGame(){}","rewrite_not_allowed"),
+            ("function createGame(){a+b+c+d+e+f+g+h+i+j+k}","rewrite_not_allowed"),
+            (self.base+"x"*MAX_SCRIPT_BYTES,"source_size"),
+        ]:
+            with self.subTest(error=error), self.assertRaisesRegex(LabError, error):
+                self.revise(PatchClient("{}", "{}", source))
+
+    def test_no_full_script_for_repair_or_repeated_rewrite(self):
+        too_wide = json.dumps({"edits":[{"before":self.base,"after":"other"}]})
+        with self.assertRaisesRegex(LabError, "rewrite_not_allowed"):
+            self.revise(PatchClient(too_wide,too_wide))
+        with self.assertRaisesRegex(LabError, "patch_format"):
+            self.revise(PatchClient("{}", "{}"), editing=False)
+        client = PatchClient("{}", self.good)
+        self.revise(client, editing=False)
+        self.assertEqual([r[0] for r in client.requests], ["repair", "repair"])
+
+    def test_no_extra_calls_on_error_or_exhaustion(self):
+        for error in ("lease_lost", "model_http_401", "model_http_429", "job_timeout", "credential_in_output"):
+            client = PatchClient(LabError(error))
+            with self.assertRaisesRegex(LabError, error):
+                self.revise(client)
+            self.assertEqual(client.retries, [])
+        for remaining in (1, 2):
+            client = PatchClient("{}", "{}")
+            client.usage = [{}]*(MAX_MODEL_CALLS-remaining)
+            with self.assertRaisesRegex(LabError, "model_request_budget"):
+                self.revise(client)
+            self.assertEqual(len(client.usage), MAX_MODEL_CALLS)
+            self.assertEqual(len(client.retries), remaining-1)
 
 
 class Checkpoints(TestCase):

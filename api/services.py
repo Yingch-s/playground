@@ -12,6 +12,17 @@ BUCKET = os.getenv("BUCKET", "playground")
 WEB_PORT = int(os.getenv("WEB_PORT", "3400"))
 CONTENT_PORT = int(os.getenv("CONTENT_PORT", "3411"))
 
+# Keep the display text for previous jobs consistent without rewriting stored failures.
+EDIT_ERRORS = {
+    "patch_format": "AI 返回的代码修改格式有误，无法应用修改。请重试或将需求拆成几步。",
+    "patch_context_not_unique": "未能在原代码中准确定位修改位置，请分步修改后重试。",
+    "edit_source_format": "AI 返回的游戏脚本格式不完整，原版本已保留。请重试。",
+    "edit_unchanged": "本次修改没有改变游戏，请补充具体要求。",
+    "repair_unchanged": "自动修复没有改变代码，请调整需求后重试。",
+    "rewrite_not_allowed": "修改范围过大，请拆分改动或选择重新生成。",
+    "source_size": "游戏脚本超出大小限制或含有无效字符，请简化需求后重试。",
+}
+
 
 def configured_origins(web, games):
     if web is None and games is None:

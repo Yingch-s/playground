@@ -14,7 +14,7 @@ from jobs import OWNER, change, claim, event, fingerprint, folder_for, heartbeat
 from run import graph, read
 from rules import score_in_brief
 from policy import flagged
-from services import BUCKET, connect, digest, read_object, store
+from services import BUCKET, EDIT_ERRORS, connect, digest, read_object, store
 from verify import bundle, package_digest, raw_file
 
 MIME = {".txt": "text/plain", ".js":"application/javascript", ".html":"text/html",
@@ -186,6 +186,14 @@ def execute(job,register_interrupt=None):
             self.usage=[{} for _ in range(job["model_calls"])]
             self.client=None
 
+        def on_patch_retry(self, reason, fallback):
+            issue = {"json": "修改内容的 JSON 格式有误", "schema": "修改字段不符合要求",
+                     "count": "修改处数不符合要求", "patch_context_not_unique": "未能准确定位原代码",
+                     "rewrite_not_allowed": "修改范围过大"}.get(reason, "代码没有变化")
+            action = "正在基于原版生成完整脚本并检查改动范围" if fallback else "正在重新生成局部修改"
+            event(job, "backoff", f"{issue}，{action}")
+            print(f"job={job_id} patch_issue={reason} fallback={fallback}", flush=True)
+
         def ask(self,*args):
             if not self.client:
                 self.client=Responses(os.environ.get("PLAYGROUND_ALLOW_HTTP_FOR"))
@@ -251,8 +259,7 @@ def execute(job,register_interrupt=None):
 
 
 def explain(err):
-    known={"rewrite_not_allowed":"修改范围过大，请拆分改动或选择重新生成。","invalid_checkpoint":"恢复文件已失效，未继续执行，请重新生成。",
-           "edit_unchanged":"本次修改没有改变游戏，请补充具体要求。",
+    known={**EDIT_ERRORS,"invalid_checkpoint":"恢复文件已失效，未继续执行，请重新生成。",
            "spec_invalid":"未能制定可验证的玩法，请简化操作和计分要求。","content_rejected":"内容未通过检查，请修改创意。","upload_failed":"保存失败，可重试上传已验证的版本。",
            "job_timeout":"生成超过 8 分钟，已停止本次任务。","version_unavailable":"原版本已被隔离或下架。",
            "package_too_large":"游戏包超过大小限制。","recovery_missing":"原任务的临时文件已失效，请新建任务。",
@@ -268,7 +275,7 @@ def explain(err):
         return "模型服务额度不足或暂时繁忙，请稍后重试。"
     if err in ("isolated_runner_failed","browser_timeout"):
         return "隔离试玩服务暂时不可用，请稍后重试。"
-    if err in ("verification_failed","patch_format","patch_context_not_unique","repair_unchanged"):
+    if err=="verification_failed":
         return "试玩未通过，未生成可发布版本。可以简化玩法后重试。"
     if err.startswith(("model_","spec_")):
         return "模型未返回可用结果，请稍后重试。"

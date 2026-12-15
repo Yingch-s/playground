@@ -12,7 +12,7 @@ from starlette.concurrency import run_in_threadpool
 
 from policy import flagged
 from auth import protect_mutations, require_user, session_hash
-from services import cancel_active, BUCKET, CONTENT_ORIGIN, connect, digest, read_object, store
+from services import cancel_active, BUCKET, CONTENT_ORIGIN, EDIT_ERRORS, connect, digest, read_object, store
 
 router = APIRouter(prefix="/api", dependencies=[Depends(protect_mutations)])
 UPLOAD_LIMIT = 5 * 1024 * 1024
@@ -176,6 +176,7 @@ def job(job_id: UUID,user=Depends(require_user)):
             FROM generation_jobs j LEFT JOIN games g ON g.id=j.game_id
             LEFT JOIN game_versions v ON (j.game_id,j.version_id)=(v.game_id,v.id)
             WHERE j.id=%s AND j.owner_id=%s""",(job_id,user["id"])).fetchone())
+        item["error"] = EDIT_ERRORS.get(item["error_code"], item["error"])
         item["history"]=db.execute(SUMMARY+""" WHERE j.game_id=%s AND j.owner_id=%s
                    ORDER BY j.created_at DESC""",(item["game_id"],user["id"])).fetchall()
         item["conversation"]=db.execute("""

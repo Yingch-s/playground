@@ -5,7 +5,7 @@ from contextlib import contextmanager
 from uuid import UUID
 
 from psycopg.types.json import Jsonb
-from gateway import DATA, LabError
+from gateway import DATA, LabError, MAX_MODEL_CALLS
 from services import connect, digest
 from run import save
 
@@ -67,9 +67,9 @@ def event(job, step, message, elapsed=0, tokens=0, attempt=0, checkpoint=None):
 
 
 def reserve(job):
-    if job["model_calls"]>=6:
+    if job["model_calls"]>=MAX_MODEL_CALLS:
         raise LabError("model_request_budget")
-    change(job,"model_calls=model_calls+1",condition=" AND model_calls<6")
+    change(job,"model_calls=model_calls+1",condition=f" AND model_calls<{MAX_MODEL_CALLS}")
     job["model_calls"]+=1
 
 

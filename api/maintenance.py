@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from auth import protect_mutations, require_maintainer, require_user
 from creation import Submission, check_text, enqueue
-from services import connect, read_object, store
+from services import EDIT_ERRORS, connect, read_object, store
 
 router = APIRouter(prefix="/api", dependencies=[Depends(protect_mutations)])
 
@@ -100,6 +100,8 @@ def desk(user=Depends(require_maintainer)):
                  ORDER BY (r.resolved_at IS NULL) DESC,r.created_at DESC""").fetchall()
         logs=db.execute("""SELECT left(actor::text,8) AS actor,action,reason,game_id,version_id,
                 job_id,new_job_id,report_id,created_at FROM maintenance_log ORDER BY id DESC LIMIT 200""").fetchall()
+    for job in jobs:
+        job["error"] = EDIT_ERRORS.get(job["error_code"], job["error"])
     return dict(stats=stats,jobs=jobs,versions=versions,reports=reports,logs=logs)
 
 

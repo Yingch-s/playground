@@ -14,7 +14,7 @@ for k in ("LANGSMITH_TRACING", "LANGCHAIN_TRACING_V2", "LANGCHAIN_TRACING"):
 from langgraph.graph import START, END, StateGraph
 from gateway import DATA, LabError, Responses
 from rules import freeze
-from agents import generate, plan, Spec, OpenSpec
+from agents import generate, plan, Spec, OpenSpec, MAX_SCRIPT_BYTES
 from cases import BRIEFS, PROBES, TOUCH, probes
 
 
@@ -72,7 +72,7 @@ def graph(client, case, brief, folder, log, draft_only=False, *, sprite=None, st
         source = s["source"]
         if base and source == base["source"]:
             raise LabError("edit_unchanged")
-        if len(source.encode()) > 80000 or "\x00" in source:
+        if len(source.encode()) > MAX_SCRIPT_BYTES or "\x00" in source:
             raise LabError("source_size")
         target = path / "game.js"
         if target.exists() and target.read_text(encoding="utf8") != source:

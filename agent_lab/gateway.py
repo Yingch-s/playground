@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parent
 DATA = ROOT.parent / "artifacts" / "agent-lab"
 MODEL_CONFIG = ROOT.parent / ".env.model.local"
 MAX_BODY = 4_000_000
+MAX_MODEL_CALLS = 6
 
 
 class LabError(Exception):
@@ -86,7 +87,7 @@ class Responses:
         try:
             return self._request(role,instructions,data)
         except LabError as exc:
-            if str(exc) not in ("model_http_502","model_http_503","model_http_504") or len(self.usage)>=6:
+            if str(exc) not in ("model_http_502","model_http_503","model_http_504") or len(self.usage)>=MAX_MODEL_CALLS:
                 raise
             if self.on_retry:
                 self.on_retry()
@@ -94,7 +95,7 @@ class Responses:
             return self._request(role,instructions,data)
 
     def _request(self, role, instructions, data):
-        if len(self.usage) >= 6:
+        if len(self.usage) >= MAX_MODEL_CALLS:
             raise LabError("model_request_budget")
         start = time.monotonic()
         if self._stopped:

@@ -156,6 +156,27 @@ class Authentication(unittest.TestCase):
         self.call("/api/jobs",404,{**payload,"base_job_id":str(uuid4())},owner)
         self.call("/api/jobs",422,{**payload,"source":"untrusted"},owner)
 
+    def test_legacy_edit_error(self):
+        owner, admin = self.sign(), self.sign(email=self.other)
+        with connect() as db:
+            db.execute("UPDATE users SET role='maintainer' WHERE email=%s", (self.other,))
+            job = db.execute("""INSERT INTO generation_jobs(owner_id,request_id,prompt,status,step,error_code,error)
+                SELECT id,%s,'test','failed','edit','patch_format','试玩未通过' FROM users WHERE email=%s
+                RETURNING id""", (uuid4(), self.email)).fetchone()["id"]
+        try:
+            item = self.call("/api/jobs/"+str(job), cookie=owner)[0]
+            self.assertIn("修改格式", item["error"])
+            self.assertNotIn("试玩", item["error"])
+            desk = self.call("/api/admin/desk", cookie=admin)[0]
+            record = next(j for j in desk["jobs"] if j["id"] == str(job))
+            self.assertEqual(record["error"], item["error"])
+            with connect() as db:
+                saved = db.execute("SELECT error FROM generation_jobs WHERE id=%s", (job,)).fetchone()
+                self.assertEqual(saved["error"], "试玩未通过")
+        finally:
+            with connect() as db:
+                db.execute("DELETE FROM generation_jobs WHERE id=%s", (job,))
+
     def test_cancel_job(self):
         owner,other=self.sign(),self.sign(email=self.other)
         with connect() as db:

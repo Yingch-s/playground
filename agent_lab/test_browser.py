@@ -3,8 +3,9 @@ import os
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import Mock
 
-from agents import OpenSpec
+from agents import OpenSpec, generate
 from rules import freeze
 from verify import validate
 
@@ -50,6 +51,22 @@ class BrowserChecks(unittest.TestCase):
         self.assertEqual(result["verdict"],"pass",result["issues"])
         self.assertGreaterEqual(result["visual"]["texts"],8)
         self.assertEqual(result["visual"]["status"],"clear")
+
+    def test_edit_fallback_runs_the_same_checks(self):
+        win = [["drag",150,200,820,200,12]]
+        loss = [["drag",150,200,410,200,12]]
+        for source, expected in (
+            (GESTURE.replace("#28b6b1","#8479e5"), "pass"),
+            (GESTURE.replace("?5:0","?8:0"), "fixable"),
+            (GESTURE.replace('let phase=', 'window.name;let phase='), "blocked"),
+        ):
+            with self.subTest(expected=expected):
+                model = Mock(usage=[])
+                model.ask.side_effect = ["{", "{}", source]
+                edited = generate(model, "Change color", {}, GESTURE, editing=True)
+                self.assertEqual(model.ask.call_args.args[0], "edit_source")
+                result = self.run_case(edited, win, loss)
+                self.assertEqual(result["verdict"], expected, result["issues"])
 
     def test_logical_pixels_and_same_frame_delivery(self):
         # Each event has to reach the *game* at its precise integer position.
