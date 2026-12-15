@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Playground · 游戏生成基准测试</title>
+<style>
+:root{color-scheme:dark;--fg:#edf5ff;--dim:#9baec7;--panel:#101c30;--line:#25374f;--blue:#68a9ff;--aqua:#59e3c9;--amber:#ffc17c;font:15px/1.62 "Segoe UI","Microsoft YaHei",sans-serif;color:var(--fg);background:#070f1e}
+*{box-sizing:border-box}body,h1,h2,h3,p{margin:0}body{background:radial-gradient(850px 460px at 78% 0,#0c3045,transparent);min-height:100vh}body,table{font-variant-numeric:tabular-nums}
+a{color:var(--aqua);text-decoration:none}a:hover{text-decoration:underline}button,select{font:inherit;color:inherit;cursor:pointer;background:#112039;border:1px solid #2b405e;border-radius:9px;padding:7px 13px}button:hover,select:hover{border-color:#5b839f}button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #64caff;outline-offset:3px}
+header{border-bottom:1px solid #22334a;background:#091324db}.wrap{width:min(1190px,92vw);margin:auto}
+.row{display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap}.brand{display:flex;align-items:center;gap:12px;font-size:21px;font-weight:750;letter-spacing:-.6px}.brand small{border-left:1px solid #384d64;padding-left:14px;font-size:14px;letter-spacing:0;font-weight:500}.top{padding:17px 0}
+main{padding:38px 0}h1{font-size:clamp(25px,3vw,36px);letter-spacing:-1px;line-height:1.36}h2{font-size:20px}h3{font-size:16px}small,.dim{color:var(--dim);font-size:13px}.intro{margin:9px 0 22px;color:#b6c6dd;max-width:840px}.dot{color:var(--aqua)}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}.kpis section,.card{border:1px solid var(--line);background:linear-gradient(125deg,#122138,#0d182b);border-radius:18px;padding:20px 23px}
+.kpis b{display:block;font-size:33px;letter-spacing:-1px;margin:2px 0}.kpis section:first-child{border-color:#225b62;background:linear-gradient(115deg,#103138,#0f2034)}.kpis section:first-child b{color:var(--aqua)}
+.card{margin-top:18px}.chip{display:inline-flex;white-space:nowrap;align-items:center;gap:6px;border-radius:5px;background:#173442;color:var(--aqua);padding:2px 8px;font-size:13px;font-weight:600}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.chart{display:grid;gap:22px;margin:20px 0}.axis{display:grid;grid-template-columns:105px 1fr 80px;align-items:center;gap:12px;font-size:14px}
+.track{background:#20304a;border-radius:8px;height:12px;overflow:hidden}.track i{display:block;height:100%;border-radius:8px}.axis b{text-align:right}.rule{border-top:1px solid var(--line);padding-top:15px;margin-top:16px}
+.tablewrap{overflow-x:auto}table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:14px}th,td{text-align:right;border-bottom:1px solid var(--line);padding:13px 12px}th{font-size:13px;color:var(--dim);font-weight:500}th:first-child,td:first-child{text-align:left;padding-left:0}th:last-child,td:last-child{padding-right:1px}tbody tr:last-child td{border-bottom:none}
+.red{color:var(--amber)}.green{color:var(--aqua)}.card>p{margin-top:10px}.title{display:flex;gap:10px;align-items:center}.legend{width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:8px}.buttons{display:flex;gap:8px;flex-wrap:wrap}
+.buttons select,.buttons button{font-size:13px}button[aria-pressed=true]{color:var(--aqua);border-color:#347c83;background:#153642}
+.prompt{display:flex;align-items:center;padding:0;border:none;background:none;color:#d5e6ff;font-weight:600;gap:12px}
+.prompt span{display:inline-block;color:var(--blue);font-size:19px;min-width:18px}.details td{padding:14px 20px!important;background:#091528;white-space:normal;text-align:left}
+.details p{margin-bottom:8px;color:#d2e2f6}.details .detail{padding:7px 0;color:var(--dim);overflow-wrap:anywhere}.detail b{color:white;display:inline-block;min-width:108px}
+.recovery{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}.recovery div{background:#0a1527;border-radius:9px;padding:9px 13px;flex:1 1 100px}.recovery small{display:block}.recovery b{font-size:16px}
+footer{padding:24px 0 45px;font-size:13px;color:var(--dim)}#preview{background:#5f3c13;padding:8px;color:#ffe0a3;text-align:center}
+@media(max-width:900px){.grid{grid-template-columns:1fr;gap:0}.kpis{grid-template-columns:1fr 1fr}.kpis b{font-size:28px}.card{padding:18px}}
+@media(max-width:540px){.brand small{display:none}.top{padding:12px 0}.kpis{gap:9px}.kpis section{padding:12px}.kpis b{font-size:24px}.kpis small{font-size:12px}main{padding-top:24px}.axis{grid-template-columns:90px 1fr 65px;gap:9px;font-size:13px}.card{padding:14px}.dim{font-size:12px}.buttons select,.buttons button{padding:6px 8px}.tablewrap{margin-right:-5px}.top a{font-size:13px}td,th{padding:10px 8px}}
+@media print{body,header,.card,.kpis section{background:white!important;color:#142338!important}.dim,small,th,.green,.prompt,.intro{color:#245471!important}.track,.track i{print-color-adjust:exact}.card{break-inside:avoid}.buttons{display:none}}
+#gallery img{width:100%;aspect-ratio:16/9;border-radius:12px;display:block;margin-top:6px}
+#gallery .grid{margin-top:14px}#gallery .grid>div{min-width:0}#gallery .grid>div+div{margin-top:0}
+@media(max-width:900px){#gallery .grid>div+div{margin-top:12px}}
+</style>
+</head>
+<body>
+<div hidden id="preview">部分数据预览 · 尚未完成所有任务</div>
+<header><div class="wrap top row"><div class="brand"><svg width="39" height="31" viewBox="0 0 42 32" aria-hidden="true"><path fill="#4adcca" d="M9 5Q13 2 18 5L24 5Q30 2 34 6Q38 10 40 24Q40 32 33 29L27 23H15L9 29Q1 32 2 23Q4 10 9 5"/><path d="M9 14h9m-4.5-4.5v9" stroke="#0b1a29" stroke-width="3" stroke-linecap="round"/><g fill="#0b1a29"><circle cx="27" cy="16" r="2.1"/><circle cx="32" cy="11" r="2.1"/></g></svg>Playground <small>Agent 评测</small></div><div class="buttons"><a href="results.csv" download>下载逐题 CSV</a><span class="dim">·</span><a href="results.json" download>JSON</a></div></div></header>
+<main class="wrap">
+<div class="row"><h1>游戏生成基准测试</h1><span id="stamp" class="dim"></span></div>
+<p id="intro" class="intro"></p>
+<div class="kpis" id="kpis"></div>
+<div class="grid">
+<section class="card"><h2>各组通过率</h2><div id="success" class="chart"></div><div id="pair" class="rule dim"></div></section>
+<section class="card"><div class="row"><h2>资源与耗时</h2><div class="buttons" id="metrics"></div></div><div id="cost" class="chart"></div><div class="rule dim" id="caption"></div></section>
+</div>
+<section class="card"><h2>三种方案</h2>
+<div class="tablewrap"><table><thead><tr><th>生成方式</th><th>同一外测</th><th>最终通过</th><th>平均耗时</th><th>P95 耗时</th><th>平均 tokens</th><th>平均就绪</th></tr></thead><tbody id="summary"></tbody></table></div>
+<p class="dim" id="usage"></p></section>
+<section id="gallery" class="card"><div class="row"><h2>同题画面对照</h2><div class="buttons" id="sampleTabs"></div></div>
+<p class="dim">按题集顺序展示前五题，分别覆盖五种操作。截图来自独立浏览器中的实时开局，画风不计入分数。</p>
+<div class="grid"><div><small>直接生成</small><img id="sampleA" alt=""></div><div><small>完整工作流的最终候选</small><img id="sampleB" alt=""></div></div></section>
+<section class="card"><div class="row"><div class="title"><h2>逐题对比</h2><small id="count"></small></div>
+<div class="buttons">
+<select id="kind" aria-label="操作方式"><option value="">全部操作</option></select>
+<select id="level" aria-label="难度"><option value="">全部难度</option></select>
+<select id="result" aria-label="结果"><option value="">全部结果</option><option value="fail">有失败</option><option value="repair">触发修复</option><option value="change">前后有变化</option><option value="miss">内部漏检</option></select>
+</div></div>
+<p class="dim">点击题名查看原始创意、逐组耗时及首个可识别的差异。筛选只作用于下表。</p>
+<div class="tablewrap"><table><thead><tr><th>创意</th><th>操作</th><th>难度</th><th>直接生成</th><th>策划初稿</th><th>完整工作流</th><th>修复轮数</th></tr></thead><tbody id="prompts"></tbody></table></div></section>
+<section id="pacedbox" class="card"><h2>输入间隔复测</h2>
+<p id="timing"></p><p class="dim">在连续点击或按键之间、立即结算之前多等一个模拟帧。未改变显式等待、原有工作流的接收决定和主实验成绩。</p>
+<p class="dim" id="motion"></p></section>
+<section id="playbox" class="card"><h2>游客从 Play 页进入游戏</h2>
+<p class="dim">四款已发布样例，每次使用新浏览器上下文。从本地 Play 页导航至游戏就绪，核对远端清单、入口和脚本。含平台、对象存储与加载过程。</p>
+<div class="tablewrap"><table><thead><tr><th>Chrome 环境</th><th>成功</th><th>平均耗时</th><th>P50</th><th>P95</th></tr></thead><tbody id="plays"></tbody></table></div></section>
+<section id="faultbox" class="card"><div class="row"><h2>故障注入</h2><span class="chip">单独统计</span></div>
+<p class="dim">在原版已通过的游戏副本上改动一处规则，检查验证器能否发现，并让真实模型根据错误反馈修复。</p>
+<div class="tablewrap"><table><thead><tr><th>注入的错误</th><th>检出</th><th>修复通过</th><th>模型调用</th><th>tokens</th><th>耗时</th></tr></thead><tbody id="faults"></tbody></table></div></section>
+<section id="recoverybox" class="card"><div class="row"><h2>中断恢复</h2><span class="chip" id="recovered"></span></div><div class="recovery" id="cuts"></div>
+<p class="dim">按节点终止 Worker 子进程，等待 30 秒租约到期后重新认领。模型使用固定响应，数据库、断网浏览器和对象存储实际运行。时间含排队，成功需生成唯一版本，且调用数不增加。</p></section>
+<section class="card"><h2>如何读这些数字</h2>
+<p id="correction" class="dim" hidden>评分勘误　《珊瑚礁》的失败路径应保留此前 1 分，初始评分却要求 0 分。已核对题集差异和源码摘要，修正这一条逻辑断言并重播，两份初稿均改判通过。未重新请求模型。</p>
+<p>每题给出可执行的规则，单独编写胜负路径。外部测试使用隔离 Chromium，检查桌面和模拟触屏的操作、得分、重玩、资源与画面。完整工作流还必须获得它自身的验证通过。</p>
+<p>直接生成计至代码写入，策划初稿计至组包，完整工作流还包含内部验证和必要的修复。耗时不含外部评分、排队入站、上传和发布。就绪时间从本地浏览器导航算起，测到收到游戏就绪消息为止。</p>
+<p class="dim">每题每组只生成一次初稿。有限题集不能代表所有创意和美术质量。P95 取最近秩，缺失用量不按零值计入均值。执行环境、原始样本数和各项用量可在 JSON 中复核。</p>
+</section><footer id="foot"></footer></main>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+const el=id=>document.getElementById(id);
+const d=JSON.parse(el("data").textContent),s=d.stats,t=s.pairs,n=d.rows.length,arms=["direct","planned","workflow"],names=["直接生成","策划后生成","验证与修复"],colors=["#879ab9","#68a9ff","#52dec6"];
+const sec=v=>v==null?"—":(v/1000).toFixed(1)+" 秒",ms=v=>v==null?"—":Math.round(v)+" ms",num=v=>v==null?"—":Math.round(v).toLocaleString("zh-CN"),rate=v=>(100*v/n).toFixed(1)+"%";
+const txt=(id,v)=>el(id).textContent=v;
+function make(tag,parent,text,cls){
+  const p=document.createElement(tag);if(cls)p.className=cls;if(text!==undefined)p.textContent=text;parent.append(p);return p;
+}
+el("preview").hidden=!d.partial;
+txt("stamp",[d.date,d.model,"并发 "+d.parallel].join("    /    "));
+txt("intro",n+" 条原创需求，"+(2*n)+" 个初稿。直接生成与策划组独立取样，完整工作流沿用策划初稿，最多修复两轮。");
+[
+ ["完整工作流通过率",rate(s.workflow.pass),s.workflow.pass+" / "+n+" 题通过"],
+ ["自然触发修复",t.attempted+" 题","修复后通过 "+t.repair_pass+" 题"],
+ ["内部漏检",t.false_pass+" 题","内部接受 "+t.accepted+" 题"],
+ ["主实验模型用量",num(s.actual.reported_tokens),s.actual.calls+" 次请求 · 已报告 tokens"]
+].forEach(x=>{const box=make("section",el("kpis"));make("small",box,x[0]);make("b",box,x[1]);make("small",box,x[2])});
+function chart(id,arr,max,fmt){
+  el(id).replaceChildren();
+  arr.forEach((v,i)=>{let r=make("div",el(id),undefined,"axis");make("span",r,names[i]);
+  let bar=make("i",make("div",r,undefined,"track"));bar.style.width=(100*(v||0)/max)+"%";bar.style.background=colors[i];make("b",r,fmt(v));});
+}
+chart("success",arms.map(a=>s[a].pass),n,rate);
+txt("pair","仅看同一外测，最终候选通过 "+s.workflow.external_pass+" / "+n+" 题，其中 "+t.rejected_but_passed+" 题被内部验证拦下。加入修复后，"+t.rescued+" 题由失败转为通过。");
+const buttons=[["平均耗时","ms","mean",sec,"单位为秒，包含方案实际执行的节点。"],["P95","ms","p95",sec,"按耗时从低到高，取第 "+Math.ceil(n*.95)+" 位，缺失耗时除外。"],["Tokens","tokens","mean",num,"每题平均模型报告用量，缺失用量的题目不计入均值。"]];
+buttons.forEach(([label,k,m,fmt,caption],i)=>{
+  const btn=make("button",el("metrics"),label);
+  btn.onclick=()=>{[...el("metrics").children].forEach(b=>b.setAttribute("aria-pressed",String(b===btn)));
+    const values=arms.map(a=>s[a][k][m]);chart("cost",values,Math.max(1,...values),fmt);txt("caption",caption)};
+});
+el("metrics").firstChild.click();
+arms.forEach((a,i)=>{
+  const r=make("tr",el("summary")),v=s[a],label=make("td",r);make("i",label,undefined,"legend").style.background=colors[i];
+  label.append(names[i]);[v.external_pass+" / "+n,v.pass+" / "+n,sec(v.ms.mean),sec(v.ms.p95),num(v.tokens.mean),ms(v.load_ms.mean)].forEach(x=>make("td",r,x));
+});
+txt("usage","同一外测只比较候选脚本。完整工作流最终通过还需内部放行。策划初稿用量已去重，"+s.workflow.repair_attempts+" 轮修复占 "+num(s.workflow.repair_tokens)+" tokens，缺失用量 "+s.actual.missing_usage+" 次。");
+for(const [name,options] of [["kind",d.kinds],["level",d.levels]]){
+  Object.entries(options).forEach(([k,v])=>make("option",el(name),v).value=k)
+}
+el("gallery").hidden=!Object.keys(d.images).length;
+for(const [key,images] of Object.entries(d.images)){
+  const row=d.rows.find(r=>r.name===key);
+  const title=row.brief.split("《")[1].split("》")[0];
+  const button=make("button",el("sampleTabs"),title);
+  button.onclick=()=>{
+    Array.from(el("sampleTabs").children).forEach(b=>b.setAttribute("aria-pressed",String(b===button)));
+    ["sampleA","sampleB"].forEach((id,i)=>{
+      el(id).src=images[i];el(id).alt=title+" · "+(i?"最终候选":"直接生成");
+    });
+  };
+}
+el("sampleTabs").firstElementChild?.click();
+function show(){
+  const k=el("kind").value,l=el("level").value,f=el("result").value;
+  const test=r=>({fail:arms.some(a=>!r[a].ok),repair:r.workflow.repairs>0,change:r.planned.ok!==r.workflow.ok,miss:r.workflow.accepted&&!r.workflow.ok&&r.workflow.external!=="runner"})[f];
+  const group=d.rows.filter(r=>(!k||r.kind===k)&&(!l||r.level===l)&&(!f||test(r)));
+  txt("count",group.length+" / "+n);const body=el("prompts");body.replaceChildren();
+  for(const row of group){
+    const r=make("tr",body);
+    const btn=make("button",make("td",r),undefined,"prompt");
+    const sign=make("span",btn,"+");btn.append(row.brief.split("《")[1].split("》")[0]);btn.setAttribute("aria-expanded","false");
+    make("td",r,d.kinds[row.kind]);make("td",r,d.levels[row.level]);
+    arms.forEach(a=>make("td",r,d.reasons[row[a].reason],row[a].ok?"green":"red"));
+    make("td",r,row.workflow.repairs);
+    const more=make("tr",body,undefined,"details"),cell=make("td",more);more.hidden=true;cell.colSpan=7;
+    make("p",cell,row.brief);
+    arms.forEach((a,i)=>{const v=row[a],line=make("div",cell,undefined,"detail"),c=v.check;
+      make("b",line,names[i]);line.append([sec(v.ms),num(v.tokens)+" tokens","就绪 "+ms(v.load_ms),d.reasons[v.reason]].join(" · "));
+      if(v.repairs)line.append("　修复 "+v.repairs+" 轮，报告 "+num(v.repair_tokens)+" tokens");
+      if(d.timing&&v.external!==v.paced_external)line.append("　多等一帧后"+d.reasons[v.paced_external]);
+      if(c)line.append("　"+(c.device==="desktop"?"桌面":"触屏")+" "+c.check+" 预期 "+c.expected+"，实际 "+c.observed);
+    });
+    btn.onclick=()=>{more.hidden=!more.hidden;sign.textContent=more.hidden?"+":"−";btn.setAttribute("aria-expanded",String(!more.hidden))};
+  }
+  if(!group.length)make("td",make("tr",body),"没有匹配的创意，请调整筛选条件。","dim").colSpan=7;
+}
+["kind","level","result"].forEach(id=>el(id).onchange=show);show();
+el("correction").hidden=!d.original_suite;
+el("pacedbox").hidden=!d.timing;
+txt("timing",arms.map((a,i)=>names[i]+" "+s[a].paced+" / "+n).join("　·　"));
+if(d.motion?.plus_one)txt("motion","《云朵信使》需要滑动至少 80 像素。桌面实测 80，触屏坐标换算后为 "+d.motion["80"].touch[0].toFixed(8)+"。仅将预期达标的滑动延长至 81 像素，初稿复测结果为 "+d.motion.plus_one+"。");
+for (const [k,title,px] of [["grove","竹林小径",81],["loom","织霞",119]]){
+  const v=d.motion?.[k];
+  if(v)el("motion").append(" 《"+title+"》触屏位移为 "+v.touch.toFixed(8)+"，把边界操作换成 "+px+" 像素后，初稿复测结果为 "+v.offset+"。");
+}
+el("playbox").hidden=!d.play.length;
+Object.entries(d.play_stats).forEach(([device,p])=>{
+ const tr=make("tr",el("plays"));[device==="mobile"?"模拟手机":"桌面",p.n+" / "+p.total,ms(p.mean),ms(p.p50),ms(p.p95)].forEach(x=>make("td",tr,x))
+});
+el("faultbox").hidden=!d.faults.length;
+d.faults.forEach(f=>{const tr=make("tr",el("faults"));[d.faultsLabel?.[f.name]||f.name,f.detected?"是":"否",f.fixed?"通过":"未通过",f.calls,num(f.reported_tokens),sec(f.ms)].forEach(x=>make("td",tr,x))});
+el("recoverybox").hidden=!d.recovery.length;
+txt("recovered",d.recovery.filter(t=>t.ok).length+" / "+d.recovery.length+" 成功");
+d.recovery.forEach(t=>{const box=make("div",el("cuts"));make("small",box,d.cuts[t.cut]);make("b",box,t.ok?sec(t.ms):"失败",t.ok?"green":"red")});
+txt("foot","Playground   /   题集指纹 "+d.suite.slice(0,16)+"   /   引擎指纹 "+d.engine.slice(0,16));
+</script></body></html>

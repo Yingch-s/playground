@@ -1,0 +1,23 @@
+# Run as a separate Compose project. The grader has neither credentials nor network access.
+services:
+  grader:
+    build:
+      context: .
+      dockerfile: agent_lab/Worker.Dockerfile
+    environment:
+      PLAYGROUND_EXCHANGE: /exchange
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 768m
+    volumes:
+      - checks:/exchange
+      - jobs:/app/artifacts
+  runner:
+    restart: on-failure
+volumes:
+  jobs:
+    external: true
+    name: ${BENCH_JOBS_VOLUME:-pgbench15_jobs}

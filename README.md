@@ -1,6 +1,8 @@
 # Playground
 
-Playground 是一个可在浏览器中运行的互动游戏平台。游客可以直接玩三款游戏，注册后可以提交创意和图片，查看真实生成进度，试玩后发布自己的小游戏。
+Playground 是一个可在浏览器中运行的互动游戏平台。游客可以直接玩四款游戏，注册后可以提交创意和图片，查看真实生成进度，试玩后发布自己的小游戏。
+
+[20 题生成基准测试](docs/benchmark/README.md)提供逐题结果、用量和验证误差分析。下载仓库后可打开[离线交互报告](docs/benchmark/report.html)对照五种玩法的开局截图。查看报告无需模型密钥。[复跑说明](agent_lab/BENCHMARK.md)单独列出会发起模型调用的命令。
 
 ## 本地启动
 
@@ -16,9 +18,23 @@ docker compose up -d --build --wait
 - [云端邮差](http://127.0.0.1:3400/play/sky-mail)支持方向键 ↑ ↓ 和拖动。收集 10 封信即获胜，撞到 3 次雷云则返航。按空格或点击暂停按钮可以暂停和继续。
 - [月光花匠](http://127.0.0.1:3400/play/game-09c5c15dc9584bc5af8292c323c37ccb)按发光序号从左向右点亮五朵花。
 - [星空邮局](http://127.0.0.1:3400/play/game-ac6e9462279c4c57884f9e36449c5ce0)按 2、1、3 依次点选明信片。插画在创作时上传。
+- [月湾靠岸](http://127.0.0.1:3400/play/game-536633e2702f4dc298172d316d04d2a1)按住画面或空格约一秒后松开。第 45 至 75 帧松手靠岸得 3 分，过早或过晚则失败。
 - [游戏元数据](http://127.0.0.1:3410/games/sky-mail)提供当前版本和清单路径。将 `manifest` 路径拼接到 `content_origin` 可查看文件大小及 SHA-256。建议使用支持 `*.localhost` 回环地址的浏览器。
 
 游客游玩无需注册或模型密钥。默认端口与本地演示凭据见 [.env.example](.env.example)。需要修改时，在首次启动前复制为 `.env` 并编辑。三个宿主机端口均只绑定回环地址。演示凭据只用于本地隔离环境，请勿用于公网部署。
+
+## 可选的临时公网演示
+
+保持本机 Docker 运行，在项目根目录用 Python 3.12 或更高版本执行下列命令。先阅读下方的边界说明。该脚本会启动一个独立的 `playground-demo` 项目，生成私有存储凭据并向公网开放演示首页和游戏资源。无须开放本机入站端口。
+
+```sh
+python scripts/tunnel.py start --build
+python scripts/tunnel.py status
+```
+
+只分享输出中的 Playground 地址。游客可以直接游玩。演示站注册需要 `.secrets/demo-invite.txt` 中的邀请码，已有演示账号仍可登录。邀请码只发给受邀创作者，他们可以提交真实模型任务并发布内容。模型配置仍从本机 `.env.model.local` 读取，避免使用敏感内容。请勿分享该文件和 `.secrets/demo.env`。
+
+演示数据库和对象存储独立于本地开发站。停止公网访问用 `python scripts/tunnel.py stop`，此操作保留卷和凭据。下次运行 `python scripts/tunnel.py start` 会识别两条隧道的地址并更新网站和游戏来源。[Cloudflare Quick Tunnels](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) 每次新建都会分配随机地址。重启 Docker 或电脑后，请重新运行 start 并核对新地址。固定域名需要另行配置。
 
 ## 试用邮箱账号
 
@@ -44,7 +60,11 @@ PLAYGROUND_MODEL_API_KEY=
 3. 点击「生成游戏」。任务排队后可离开页面，在[作品](http://127.0.0.1:3400/create?library=1)中重新打开。工作室列出策划、代码、组包、浏览器验证、必要时的修复和保存结果。失败时可以重试，新任务会保留与原任务的关联。真实生成及重试可能产生模型费用。
 4. 直接在右侧试玩，确认后点击「发布游戏」，填写标题、简介和标签。发布后打开游玩页。另开无痕窗口访问首页，在探索游戏中选择刚发布的作品。无需再调用模型。
 
-## 再次生成和版本回退
+## 继续修改、重新生成和回退
+
+试玩自己生成的游戏，在「继续修改」输入一句改动，例如「把成功区间加宽到第 45 帧至第 75 帧，其他保持不变」。工作室会读取选中版本的规则与代码交给模型，沿用原图，应用局部补丁。修改期间可以试玩原版，完成后可切换「本次修改」与「修改前」。每次修改单独生成草稿，发布前游客仍看到原版。样例是公开快照，没有导入账号，不能作为当前用户的修改来源。
+
+可在「执行记录」检查策划、验收规则、代码变更、自动试玩、修复或恢复步骤。生成期间重启 Worker，约 30 秒内租约到期后，空闲 Worker 可认领原任务并从最近一次完成的节点继续。模型请求发出后、结果保存前中断，可能再次请求并计费。保留 PostgreSQL 和任务卷才能恢复。
 
 从「作品」打开一个已完成的任务。点击「重新生成」，填写完整创意，可以保留原图、换图或移除图片。每次提交新建一个任务，使用完整创意重新生成，当前公开版本保持可玩。验证通过后打开「版本历史」，选择任意未隔离的版本，试玩后确认发布即可切换。同一游戏的公开链接不变。若另一页面刚刚发布新版本，请刷新后再确认。
 
@@ -71,7 +91,7 @@ docker compose ps -a
 docker compose logs init
 docker compose exec -T api python -m unittest -v test_auth
 docker compose exec -T content python -m unittest -v test_contract
-docker compose exec -T worker python -m unittest -v test_lab
+docker compose exec -T worker python -m unittest -v test_lab test_engine test_browser test_benchmark
 docker compose logs --tail 30 worker runner
 docker compose down
 ```
@@ -80,4 +100,4 @@ docker compose down
 
 ## 当前范围
 
-《云端邮差》是原创预置游戏，另两款来自真实生成后发布的版本快照。初始化在空卷写入文件和版本元信息，使用示例作者名，不复制账号、会话、任务表或密钥。已有创作者作品不会被初始化覆盖。生成支持横屏 960 × 540 的短局点按玩法和一张可选图片。内容安全依赖文字规则、文件校验和人工核实举报，尚无图片语义识别。收藏保存在当前浏览器。详见[系统设计](docs/architecture.md)和[验证说明](docs/verification.md)。
+《云端邮差》是原创预置游戏，另三款来自真实生成后发布的版本快照。初始化在空卷写入文件和版本元信息，使用示例作者名，不复制账号、会话、任务表或密钥。已有创作者作品不会被初始化覆盖。生成支持横屏 960 × 540 的短局游戏和一张可选图片，支持点按、按住与松开、拖动、滑动以及键盘输入。内容安全依赖文字规则、文件校验和人工核实举报，尚无图片语义识别。收藏保存在当前浏览器。详见[系统设计](docs/architecture.md)和[验证说明](docs/verification.md)。

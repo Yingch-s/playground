@@ -1,0 +1,16 @@
+# Use a separate project with new ephemeral volumes. No model service is used here.
+services:
+  db:
+    environment:
+      POSTGRES_DB: bench_recovery
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U playground -d bench_recovery"]
+  init:
+    environment:
+      PGDATABASE: bench_recovery
+  worker:
+    env_file: !reset []
+    environment:
+      PGDATABASE: bench_recovery
+    volumes:
+      - ./api/examples:/examples:ro
