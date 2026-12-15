@@ -122,7 +122,20 @@ async function test(browser, mode, actions){
       throw Error("input calibration");
     }
   };
+  // Route the first intentional keystroke into the iframe, like focusing a game before play.
+  // Never click the board for focus, as the first click may already decide the game.
+  let checkedFocus=false;
   for(const [op,a,b,x,y,n] of actions){
+    if(!checkedFocus&&["hold","press","release"].includes(op)){
+      checkedFocus=true;
+      if(!await frame.evaluate(()=>document.hasFocus())){
+        await page.locator("iframe").first().focus();
+        if(!await frame.evaluate(()=>document.hasFocus())){
+          out.driverErrors.push(mode+" keyboard focus mismatch");
+          throw Error("input calibration");
+        }
+      }
+    }
     if(op==="wait")await advance(a);
     if(op==="hold"||op==="press")await page.keyboard.down(a);
     if(op==="release"||op==="press")await page.keyboard.up(a);

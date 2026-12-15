@@ -1,0 +1,136 @@
+{
+  "cold": {
+    "n": 10,
+    "bytes_median": 1196422.0,
+    "ready_median_ms": 992.0,
+    "ready_p95_ms": 1289
+  },
+  "warm": {
+    "n": 10,
+    "bytes_median": 0.0,
+    "ready_median_ms": 345.5,
+    "ready_p95_ms": 393
+  },
+  "pairs": [
+    [
+      {
+        "ms": 1289,
+        "bytes": 1196422,
+        "library": 1196122
+      },
+      {
+        "ms": 393,
+        "bytes": 0,
+        "library": 1196122
+      }
+    ],
+    [
+      {
+        "ms": 989,
+        "bytes": 1196422,
+        "library": 1196122
+      },
+      {
+        "ms": 351,
+        "bytes": 0,
+        "library": 1196122
+      }
+    ],
+    [
+      {
+        "ms": 993,
+        "bytes": 1196422,
+        "library": 1196122
+      },
+      {
+        "ms": 332,
+        "bytes": 0,
+        "library": 1196122
+      }
+    ],
+    [
+      {
+        "ms": 974,
+        "bytes": 1196422,
+        "library": 1196122
+      },
+      {
+        "ms": 342,
+        "bytes": 0,
+        "library": 1196122
+      }
+    ],
+    [
+      {
+        "ms": 1020,
+        "bytes": 1196422,
+        "library": 1196122
+      },
+      {
+        "ms": 344,
+        "bytes": 0,
+        "library": 1196122
+      }
+    ],
+    [
+      {
+        "ms": 991,
+        "bytes": 1196422,
+        "library": 1196122
+      },
+      {
+        "ms": 346,
+        "bytes": 0,
+        "library": 1196122
+      }
+    ],
+    [
+      {
+        "ms": 979,
+        "bytes": 1196422,
+        "library": 1196122
+      },
+      {
+        "ms": 345,
+        "bytes": 0,
+        "library": 1196122
+      }
+    ],
+    [
+      {
+        "ms": 1016,
+        "bytes": 1196422,
+        "library": 1196122
+      },
+      {
+        "ms": 348,
+        "bytes": 0,
+        "library": 1196122
+      }
+    ],
+    [
+      {
+        "ms": 1004,
+        "bytes": 1196422,
+        "library": 1196122
+      },
+      {
+        "ms": 361,
+        "bytes": 0,
+        "library": 1196122
+      }
+    ],
+    [
+      {
+        "ms": 960,
+        "bytes": 1196422,
+        "library": 1196122
+      },
+      {
+        "ms": 334,
+        "bytes": 0,
+        "library": 1196122
+      }
+    ]
+  ]
+}

@@ -188,6 +188,8 @@ class Checkpoints(TestCase):
         with jobs.connect() as db:
             db.autocommit=True
             db.execute("CREATE TEMP TABLE generation_jobs (LIKE public.generation_jobs INCLUDING DEFAULTS)")
+            db.execute("CREATE TEMP TABLE generation_policy AS SELECT false AS paused, 5 AS model_limit")
+            db.execute("CREATE TEMP TABLE model_usage (LIKE public.model_usage INCLUDING DEFAULTS)")
             db.execute("""INSERT INTO pg_temp.generation_jobs(owner_id,request_id,prompt)
                           VALUES(gen_random_uuid(),gen_random_uuid(),'test')""")
             with patch.object(jobs,"connect",return_value=nullcontext(db)):
@@ -256,7 +258,7 @@ class Checkpoints(TestCase):
 
     def test_resume_preserves_budget(self):
         job={"model_calls":5}
-        with patch.object(jobs,"change") as change:
+        with patch.object(jobs,"_reserve_call") as change:
             jobs.reserve(job)
             with self.assertRaisesRegex(LabError,"model_request_budget"):
                 jobs.reserve(job)

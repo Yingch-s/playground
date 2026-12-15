@@ -66,10 +66,43 @@ def event(job, step, message, elapsed=0, tokens=0, attempt=0, checkpoint=None):
            (Jsonb([item]),Jsonb(checkpoint) if checkpoint else None))
 
 
+def _reserve_call(job):
+    # One short lock serializes all worker admissions, never the network call itself.
+    with connect() as db:
+        rules=db.execute("SELECT model_limit,paused FROM generation_policy FOR UPDATE").fetchone()
+        row=db.execute("UPDATE generation_jobs SET model_calls=model_calls+1 WHERE "+OWNER+
+            " AND model_calls=%s AND model_calls<%s RETURNING model_calls,billing_mode",
+            (job["id"],job["run_id"],job["model_calls"],MAX_MODEL_CALLS)).fetchone()
+        if not row:
+            raise LabError("lease_lost")
+        if row["billing_mode"]=="upload":
+            raise LabError("recovery_missing")
+        if rules["paused"]:
+            raise LabError("platform_paused")
+        if rules["model_limit"] is not None:
+            n=db.execute("SELECT count(*) AS n FROM model_usage WHERE day=quota_day()").fetchone()["n"]
+            if n>=rules["model_limit"]:
+                raise LabError("platform_budget")
+        db.execute("INSERT INTO model_usage(job_id,ordinal) VALUES (%s,%s)",(job["id"],row["model_calls"]))
+
+
+def finish_call(job,record):
+    # Record the already dispatched call even if the user cancelled. No late job updates.
+    def number(name):
+        value=record.get(name)
+        return value if type(value) is int and 0<=value<2**31 else None
+    with connect() as db:
+        db.execute("""UPDATE model_usage SET finished_at=clock_timestamp(),node=%s,ok=%s,http_status=%s,
+            elapsed_ms=%s,input_tokens=%s,output_tokens=%s,total_tokens=%s
+            WHERE job_id=%s AND ordinal=%s AND finished_at IS NULL""",
+            (record["node"][:40],bool(record.get("ok")),number("http"),number("ms"),
+             number("input_tokens"),number("output_tokens"),number("total_tokens"),job["id"],job["model_calls"]))
+
+
 def reserve(job):
     if job["model_calls"]>=MAX_MODEL_CALLS:
         raise LabError("model_request_budget")
-    change(job,"model_calls=model_calls+1",condition=f" AND model_calls<{MAX_MODEL_CALLS}")
+    _reserve_call(job)
     job["model_calls"]+=1
 
 

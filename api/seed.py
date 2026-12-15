@@ -100,6 +100,11 @@ def publish():
                 db.execute("""UPDATE games SET published_version_id=%s,status='published',published_at=now()
                            WHERE id=%s""",(version,game))
             print(f"Verified {len(files)} objects under {prefix}")
+        if db.execute("INSERT INTO catalog_settings DEFAULT VALUES ON CONFLICT DO NOTHING RETURNING revision").fetchone():
+            if not db.execute("SELECT 1 FROM games WHERE featured_rank IS NOT NULL").fetchone():
+                for rank,slug in enumerate(("sky-mail","kite","reef"),1):
+                    db.execute("""UPDATE games SET featured_rank=%s WHERE id=%s AND owner_id IS NULL
+                        AND id IN (SELECT id FROM published_games)""",(rank,slug))
 
 
 if __name__ == "__main__":

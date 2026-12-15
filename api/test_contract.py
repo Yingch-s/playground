@@ -103,13 +103,26 @@ class Contract(unittest.TestCase):
                 obj = read_object(client, key, spec)
                 with urlopen(CONTENT + "/" + key, timeout=8) as r:
                     self.assertEqual(r.read(), obj)
-                    self.assertIn("sandbox allow-scripts", r.headers["Content-Security-Policy"])
-                    self.assertIn("script-src " + origin + "/" + row["prefix"],
-                                  r.headers["Content-Security-Policy"])
+                    self.assertEqual(r.geturl(),CONTENT+"/"+key)
+                    self.assertEqual(r.headers["Cache-Control"],"no-store")
+                    self.assertIn("sandbox allow-scripts",r.headers["Content-Security-Policy"])
+                    self.assertIn("script-src "+origin+"/"+row["prefix"],r.headers["Content-Security-Policy"])
+                    self.assertNotIn("script-src 'unsafe-inline'",r.headers["Content-Security-Policy"])
                     self.assertNotIn("allow-same-origin", r.headers["Content-Security-Policy"])
                     self.assertIsNone(r.headers.get("Set-Cookie"))
                 if name != "manifest.json":
                     self.assertEqual(manifest["files"][name]["sha256"], digest(obj))
+
+    def test_immutable_library(self):
+        body=bundle()[2]["phaser.min.js"]
+        url=CONTENT+"/engine/"+digest(body)+"/phaser.min.js"
+        with urlopen(url,timeout=8) as response:
+            self.assertEqual(response.read(),body)
+            self.assertIn("immutable",response.headers["Cache-Control"])
+            self.assertEqual(response.headers["Content-Security-Policy"],"default-src 'none'; sandbox")
+            self.assertIsNone(response.headers.get("Set-Cookie"))
+        self.assertEqual(hidden(url.replace(digest(body),"wrong")),404)
+        self.assertEqual(hidden(url.replace("phaser.min.js","game.js")),404)
 
     def test_archived_examples(self):
         packages=list(examples())

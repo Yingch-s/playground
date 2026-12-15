@@ -5,12 +5,14 @@ import json
 import os
 import signal
 import time
+import threading
+from uuid import uuid4
 from pathlib import Path
 
 from psycopg.types.json import Jsonb
 
-from gateway import DATA, LabError, Responses
-from jobs import OWNER, change, claim, event, fingerprint, folder_for, heartbeat, reserve, restore, snapshot
+from gateway import DATA, LabError, Responses, transport
+from jobs import OWNER, change, claim, event, finish_call, fingerprint, folder_for, heartbeat, reserve, restore, snapshot
 from run import graph, read
 from rules import score_in_brief
 from policy import flagged
@@ -40,7 +42,8 @@ def stage(job, result, folder, sprite):
     if flagged(spec["title"],spec["goal"],spec["controls"],result["source"]):
         raise LabError("content_rejected")
     game = job.get("target") or "game-"+job["id"].hex
-    manifest = {"schema":1,"game":game,"entry":"index.html","files":specs}
+    manifest = {"schema":1,"game":game,"entry":"index.html","files":specs,"signals":2,
+                "engine":{"path":"phaser.min.js","sha256":specs["phaser.min.js"]["sha256"]}}
     version = digest(json.dumps(manifest,sort_keys=True,ensure_ascii=False).encode())[:20]
     manifest["version"] = version
     prefix = f"games/{game}/{version}/"
@@ -82,7 +85,7 @@ def stage(job, result, folder, sprite):
             db.execute("""INSERT INTO games(id,owner_id,title,author,description,tags,controls)
                          SELECT %s,id,%s,display_name,%s,%s,%s FROM users WHERE id=%s""",
                        (game,spec["title"],spec["goal"],["休闲"],spec["controls"],job["owner_id"]))
-        metadata={"title":spec["title"],"description":spec["goal"],"controls":spec["controls"],"tags":["休闲"]}
+        metadata={"title":spec["title"],"description":spec["goal"],"controls":spec["controls"],"tags":["休闲"],"signals":2}
         db.execute("""INSERT INTO game_versions(game_id,id,prefix,files,metadata)
                    VALUES (%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING""",
                    (game,version,prefix,Jsonb(specs),Jsonb(metadata)))
@@ -174,6 +177,8 @@ def execute(job,register_interrupt=None):
         event(job,"asset","已读取你的图片，将在游戏场景中使用")
     if recover(job,folder,sprite):
         return
+    if job.get("billing_mode")=="upload":
+        raise LabError("recovery_missing")
     contract=fingerprint(job,sprite,base)
     entry,state=restore(job,folder,contract)
     if job["resumed"]:
@@ -201,6 +206,7 @@ def execute(job,register_interrupt=None):
                     register_interrupt(self.client.interrupt)
                 self.client.usage=self.usage
                 self.client.reserve=lambda: reserve(job)
+                self.client.on_finish=lambda record: finish_call(job,record)
                 self.client.on_retry=lambda: event(job,"backoff","模型网关暂时不可用，2 秒后重试一次")
             return self.client.ask(*args)
 
@@ -259,11 +265,13 @@ def execute(job,register_interrupt=None):
 
 
 def explain(err):
-    known={**EDIT_ERRORS,"invalid_checkpoint":"恢复文件已失效，未继续执行，请重新生成。",
+    known={**EDIT_ERRORS,"walkthrough_prompt":"仅限离线演练的指定输入，请按演练文档复制创意或修改要求。","invalid_checkpoint":"恢复文件已失效，未继续执行，请重新生成。",
            "spec_invalid":"未能制定可验证的玩法，请简化操作和计分要求。","content_rejected":"内容未通过检查，请修改创意。","upload_failed":"保存失败，可重试上传已验证的版本。",
            "job_timeout":"生成超过 8 分钟，已停止本次任务。","version_unavailable":"原版本已被隔离或下架。",
            "package_too_large":"游戏包超过大小限制。","recovery_missing":"原任务的临时文件已失效，请新建任务。",
            "model_transport_or_format":"模型连接超时或响应异常，请稍后重试。",
+           "platform_budget":"平台今日模型调用额度已用完。未扣创作次数，请在北京时间 00:00 后重试。",
+           "platform_paused":"平台已暂停生成，本次未扣创作次数。",
            "model_request_budget":"本次模型调用已到上限，请简化玩法。"}
     if err in known:
         return known[err]
@@ -286,8 +294,24 @@ def timeout(signum,frame):
     raise LabError("job_timeout")
 
 
+def report_health():
+    identity=uuid4()
+    mode=transport()
+    while True:
+        try:
+            with connect() as db:
+                db.execute("DELETE FROM worker_status WHERE checked_at < now()-interval '24 hours'")
+                db.execute("""INSERT INTO worker_status(worker_id,transport) VALUES(%s,%s)
+                       ON CONFLICT(worker_id) DO UPDATE SET checked_at=now(),transport=excluded.transport""",
+                       (identity,mode))
+        except Exception:
+            print("Worker status update unavailable",flush=True)
+        time.sleep(20)
+
+
 def main():
     signal.signal(signal.SIGALRM,timeout)
+    threading.Thread(target=report_health, daemon=True).start()
     with connect() as db:
         db.autocommit=True
         print("Generation worker ready",flush=True)

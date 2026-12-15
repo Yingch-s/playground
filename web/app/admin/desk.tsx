@@ -3,9 +3,12 @@
 import {useEffect,useState,useRef,useMemo, type FormEvent} from "react";
 import {send,RequestError,errorMessage} from "../client-api";
 import {duration,steps} from "../job";
+import {Budget} from "./budget";
+import {Reviews} from "./reviews";
 import {Icon} from "../shared";
+import {Audience} from "../audience";
 
-type Version={game_id:string;version:string;title:string;description:string;tag:string;author:string;revision:number;
+type Version={owned:boolean;visibility:string;featured_rank:number|null;game_id:string;version:string;title:string;description:string;tag:string;author:string;revision:number;
   status:string;published_version_id:string;quarantined:boolean;prefix:string;objects:number;created_at:string;released_at:string};
 type Job={id:string;status:string;step:string;duration:number;tokens:number;title:string;error:string;error_code:string;candidate:boolean;
   retry_of:string;retried:string;game_id:string;version_id:string;base_job_id:string;prefix:string;created_at:string;repairs:number;
@@ -13,11 +16,12 @@ type Job={id:string;status:string;step:string;duration:number;tokens:number;titl
 type Report={id:string;game_id:string;version:string;reason:string;title:string;created_at:string;resolution:string};
 type Entry={actor:string;reason:string;action:string;game_id:string;version_id:string;report_id:string;
   job_id:string;new_job_id:string;created_at:string};
-type Data={stats:Record<string,number>;jobs:Job[];versions:Version[];reports:Report[];logs:Entry[]};
+type Featured={id:string;title:string;featured_rank:number};
+type Data={featured:Featured[];stats:Record<string,number>;jobs:Job[];versions:Version[];reports:Report[];logs:Entry[]};
 type FileCheck={files:{name:string;size:number;hash:string;state:string}[];cover:string;healthy:boolean};
-const tabs=["生成任务","游戏与文件","内容举报","操作记录"];
-const actions:Record<string,string>={retry:"重试任务",keep:"核实后保留",quarantine:"隔离版本",release:"解除隔离",
-  withdraw:"下架游戏",restore:"重新上架",metadata:"编辑信息",role:"角色变更"};
+const tabs=["生成任务","游戏与文件","内容举报","操作记录","发布审核","额度管理"];
+const actions:Record<string,string>={feature:"调整精选",share:"管理分享",quota:"账号额度",budget:"平台预算",submit:"提交审核",approved:"审核通过",rejected:"审核退回",cancel_review:"撤回审核",retry:"重试任务",keep:"核实后保留",quarantine:"隔离版本",release:"解除隔离",
+  withdraw:"下架游戏",redraft:"退至草稿",restore:"重新上架",metadata:"编辑信息",role:"角色变更"};
 const states:Record<string,string>={running:"生成中",pending:"排队中",succeeded:"已完成",failed:"失败",cancelled:"已取消",
   ok:"正常",missing:"缺失",damaged:"损坏",unavailable:"读取失败"};
 const date=(s:string)=>new Date(s).toLocaleString("zh-CN",{hour12:false});
@@ -57,6 +61,7 @@ function Decision({op,close,done}:{op:Operation;close:()=>void;done:(id?:string)
       </>}
       {job&&<small>保留原任务，以作者身份创建关联任务。重新生成可能产生模型费用。</small>}
       {action==="quarantine"&&v&&<small>{current(v)?"当前公开版本将同时下架。":"当前公开版本不变。"}隔离后不能预览或发布，文件保留。</small>}
+      {action==="redraft"&&<small>不恢复公开访问。作者需要重新试玩和送审，批准后才能上线。</small>}
       {action==="release"&&<small>通过完整性检查后解除隔离。已下架的游戏仍需单独上架。</small>}
       <label className="field">处理原因<textarea className="entry" name="reason" rows={3} minLength={2} maxLength={240} required placeholder="请说明判断依据，不填个人信息。"/></label>
       {error&&<p role="alert" className="formError">{error}</p>}
@@ -90,12 +95,50 @@ function Files({version:v,job}:{version?:Version;job?:Job}){
   </section>;
 }
 
+function Spotlight({version:v,selected,done}:{version:Version;selected:Featured[];done:()=>void}){
+  const [rank,setRank]=useState("");
+  const [reason,setReason]=useState("");
+  const [expected,setExpected]=useState<string|null>(null);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");
+  const occupant=(n:string)=>selected.find(row=>String(row.featured_rank)===n);
+  const stale=(occupant(rank)?.id??null)!==expected;
+  async function save(e:FormEvent){
+    e.preventDefault();
+    if(busy||!rank||stale)return;
+    setBusy(true);setError("");
+    try{
+      await send("admin/feature",{game_id:v.game_id,version:v.version,rank:Number(rank)||null,expected,reason});
+      setRank("");setExpected(null);setReason("");done();
+    }catch(e){setError(errorMessage(e));}
+    finally{setBusy(false);}
+  }
+  return <details className="spotlight"><summary>首页精选{v.featured_rank?" · 第 "+v.featured_rank+" 位":""}</summary>
+    <form className="vstack" onSubmit={save}>
+      <label className="field">精选位置
+        <select className="entry" required value={rank}
+          onChange={e=>{setRank(e.target.value);setExpected(occupant(e.target.value)?.id??null);}}>
+          <option value="">选择位置</option>
+          {[1,2,3].map(n=><option key={n} value={n} disabled={n===v.featured_rank}>
+            第 {n} 位 · {occupant(String(n))?.title??"空位"}</option>)}
+          {v.featured_rank&&<option value="0">移出精选</option>}
+        </select>
+      </label>
+      {stale?<small role="alert">此位置已变化，请重新选择。</small>:expected&&<small>将替换《{occupant(rank)?.title}》，原作品仍可正常游玩。</small>}
+      <label className="field">调整原因<input className="entry" minLength={2} maxLength={180} required
+        value={reason} onChange={e=>setReason(e.target.value)}/></label>
+      {error&&<small role="alert" className="formError">{error}</small>}
+      <button className="linebtn" disabled={!rank||stale||busy||reason.trim().length<2}>确认调整精选</button>
+    </form>
+  </details>;
+}
+
 export function Desk(){
   const [data,setData]=useState<Data>();
   const [refresh,setRefresh]=useState(0);
   const [error,setError]=useState("");
   const [message,setMessage]=useState("");
-  const [tab,setTab]=useState(0);
+  const [tab,setTab]=useState(4);
   const [query,setQuery]=useState("");
   const [filter,setFilter]=useState("所有状态");
   const [selected,setSelected]=useState("");
@@ -122,9 +165,9 @@ export function Desk(){
   const rows=useMemo(()=>{
     if(!data)return [];
     if(tab===0)return data.jobs.map((j,i)=>({i,id:j.id,title:j.title||"任务 "+short(j.id),meta:steps[j.step]+" · "+date(j.created_at),state:states[j.status]}));
-    if(tab===1)return data.versions.map((v,i)=>({i,id:keyOf(v.game_id,v.version),title:v.title,meta:v.author+" · "+short(v.version),state:status(v)}));
+    if(tab===1)return data.versions.map((v,i)=>({i,id:keyOf(v.game_id,v.version),title:v.title,meta:(current(v)&&v.featured_rank?"精选 "+v.featured_rank+" · ":"")+v.author+" · "+short(v.version),state:status(v)}));
     if(tab===2)return data.reports.map((r,i)=>({i,id:r.id,title:r.title,meta:r.reason,state:r.resolution?"已处理":"待处理"}));
-    return data.logs.map((l,i)=>({i,id:l.created_at+l.action,title:actions[l.action],meta:date(l.created_at)+" · "+l.reason,state:short(l.actor)}));
+    return data.logs.map((l,i)=>({i,id:l.created_at+l.action,title:actions[l.action]||"维护操作",meta:date(l.created_at)+" · "+l.reason,state:short(l.actor)}));
   },[tab,data]);
   const filtered=rows.filter(r=>(filter==="所有状态"||filter===r.state)&&
     [r.id,r.title,r.meta,r.state].join(" ").toLowerCase().includes(query.trim().toLowerCase()));
@@ -145,10 +188,11 @@ export function Desk(){
       ["已发布游戏",s.published,"隔离版本 "+s.isolated+" · 待处理 "+s.open]
     ].map(([label,n,note])=><div key={label}><span>{label}</span><b>{n}</b><small>{note}</small></div>)}</div>
     <div className="between deskTabs"><div className="tabs">{tabs.map((t,i)=>
-      <button key={t} aria-pressed={i===tab} className={i===tab?"current":""} onClick={()=>{jump(i);setMessage("");}}>{t}{i===2&&s.open>0?" · "+s.open:""}</button>)}</div>
+      <button key={t} aria-pressed={i===tab} className={i===tab?"current":""} onClick={()=>{jump(i);setMessage("");}}>{t}{i===4&&s.awaiting>0?" · "+s.awaiting:""}{i===2&&s.open>0?" · "+s.open:""}</button>)}</div>
       <button className="icon" aria-label="刷新维护台" onClick={()=>setRefresh(n=>n+1)}><Icon name="restart"/></button></div>
     {error&&<p role="alert" className="formError">{error}</p>}
     {message&&<p className="cyan" role="status">{message}</p>}
+    {tab===5?<Budget refresh={refresh} done={msg=>{setMessage(msg);setRefresh(n=>n+1);}}/>:tab===4?<Reviews refresh={refresh} done={msg=>{setMessage(msg);setRefresh(n=>n+1);}}/>:
     <div className="deskGrid"><section className="deskPanel">
       <div className="deskSearch row"><Icon name="search" size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} aria-label="搜索记录" placeholder="搜索名称或编号"/>
       {tab!==3&&<select aria-label="状态筛选" value={filter} onChange={e=>setFilter(e.target.value)}>
@@ -185,11 +229,16 @@ export function Desk(){
           <p>{v.description}</p><small>{v.author} · {v.tag} · {status(v)} · {date(v.created_at)}</small>
           <div className="row wrap">
             {r?!r.resolution&&<>{command("keep")}{!v.quarantined&&command("quarantine")}{current(v)&&v.status==="published"&&command("withdraw")}</>:<>
-              {command("metadata")}{command(v.quarantined?"release":"quarantine")}
+              {!v.owned&&command("metadata")}{command(v.quarantined?"release":"quarantine")}
               {current(v)&&!v.quarantined&&command(v.status==="withdrawn"?"restore":"withdraw")}
+              {v.owned&&current(v)&&!v.quarantined&&v.status==="withdrawn"&&command("redraft")}
             </>}
-            {current(v)&&v.status==="published"&&<a className="back" href={"/play/"+v.game_id}>游玩页 <Icon name="right" size={15}/></a>}
+            {current(v)&&v.status==="published"&&v.visibility==="public"&&<a className="back" href={"/play/"+v.game_id}>游玩页 <Icon name="right" size={15}/></a>}
           </div>
+          {!r&&current(v)&&!v.quarantined&&v.status==="published"&&v.visibility==="public"&&
+            <Spotlight key={keyOf(v.game_id,v.version)} version={v} selected={data.featured}
+              done={()=>{setRefresh(n=>n+1);setMessage("首页精选已更新。");}}/>}
+          {!r&&<Audience key={v.game_id} game={v.game_id}/>}
           <Files version={v}/>
         </>}
         {l&&<>
@@ -201,7 +250,7 @@ export function Desk(){
           {l.new_job_id&&<button className="linebtn" onClick={()=>jump(0,l.new_job_id)}>新任务 {short(l.new_job_id)}</button>}
         </>}
       </>}
-    </section></div>
+    </section></div>}
     {op&&<Decision op={op} close={()=>setOp(undefined)} done={id=>{
       setMessage(actions[op.action]+"已记录"+(id?" · 新任务 "+short(id):""));
       if(id)jump(0,id);

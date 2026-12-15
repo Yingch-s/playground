@@ -2,6 +2,8 @@
 import argparse
 
 from services import connect
+from fastapi import HTTPException
+from roles import change_role
 
 
 if __name__ == "__main__":
@@ -10,11 +12,11 @@ if __name__ == "__main__":
     args=parser.parse_args()
     address=input("已注册账号的邮箱 > ").strip().lower()
     with connect() as db:
-        target=db.execute("UPDATE users SET role=%s WHERE email=%s RETURNING id",
-                          (args.role,address)).fetchone()
+        target=db.execute("SELECT id FROM users WHERE email=%s",(address,)).fetchone()
         if not target:
             raise SystemExit("找不到该账号。请先在此站注册。")
-        db.execute("DELETE FROM sessions WHERE user_id=%s",(target["id"],))
-        db.execute("""INSERT INTO maintenance_log(actor,action,reason)
-                   VALUES (%s,'role','本机操作员更新该账号角色 ' || %s::text)""",(target["id"],args.role))
+        try:
+            change_role(db,target["id"],args.role,"本机授权命令")
+        except HTTPException as error:
+            raise SystemExit(error.detail) from None
     print("角色已更新，请重新登录。")

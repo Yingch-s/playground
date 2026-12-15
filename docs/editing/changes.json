@@ -1,0 +1,283 @@
+{
+  "7194db7ad455e88fe042ac0c62cf7adbda749f2e4e07882d13fcf98b128a8009": [
+    [
+      145,
+      146,
+      "        box(c,-31,-31,62,62,6,'#8251E8','#ec9c78');c.restore();\n"
+    ]
+  ],
+  "bbec9838797f70f3d5bf36d28d2b8041b7784b6e9de305828da519744bb520bb": [
+    [
+      36,
+      37,
+      "      if(dx*dx+dy*dy>=1600){\n"
+    ],
+    [
+      212,
+      213,
+      "    label(c,'至少滑动 40 像素',741,401,24,'#e0e7c9');\n"
+    ]
+  ],
+  "c6c88dd80ce5aae620e3d8788d8a318c6d2c0c8d190144645d4781b9315ee83e": [
+    [
+      3,
+      4,
+      "  const dirs={ArrowLeft:[0,-1],ArrowRight:[0,1],ArrowUp:[-1,0],ArrowDown:[1,0],KeyW:[-1,0],KeyA:[0,-1],KeyS:[1,0],KeyD:[0,1]};\n"
+    ],
+    [
+      208,
+      209,
+      "    label(c,'方向键 / WASD',741,280,24,'#f3e5b8');\n"
+    ]
+  ],
+  "b147139cac5d5909dee675cf9e79a8369d0b6f3eee3a17c390b9fc4577ed6747": [
+    [
+      18,
+      19,
+      "    else if(r===0&&k===2){score=7;phase='won';}\n"
+    ]
+  ],
+  "be1e96c81001534a1b46578f74ec2baff3e193ad1842c26b92373c03a91eef9a": [
+    [
+      167,
+      168,
+      "    paper.addColorStop(0,'#ff9565');paper.addColorStop(.58,'#2778EF');paper.addColorStop(1,'#982f3c');\n"
+    ]
+  ],
+  "7344ddb77e0197ca18a3c239af79ab6f40ee42d4437a49c5ba3b0ba03ea870c6": [
+    [
+      18,
+      19,
+      "        if(shift < -60){\n"
+    ],
+    [
+      242,
+      243,
+      "      text(c,'上滑超过60像素松手',49,299,24,'#184e50');\n"
+    ],
+    [
+      245,
+      246,
+      "        const good=shift < -60, bad=shift > 100;\n"
+    ],
+    [
+      250,
+      251,
+      "        const progress=Math.min(1,Math.abs(shift)/(shift<0?61:101));\n"
+    ]
+  ],
+  "8ae2a5db4fe3686d473395bc71c0bc0a35555e2f88fd1f80349f04efb17d4645": [
+    [
+      6,
+      6,
+      "    if(e.type==='keydown'&&(e.code==='ArrowUp'||e.code==='ArrowDown')){\n      const win=e.code==='ArrowUp';\n      dragging=false;\n      phase=win?'won':'lost';\n      score=win?1:0;\n      endTime=time;\n      return;\n    }\n"
+    ],
+    [
+      254,
+      255,
+      "        text(c,'触滑、拖动或按上下键',48,423,24,'#fff2d4');\n"
+    ]
+  ],
+  "fffbe4385ef7d624da89a998ec5414932b90f52951324bbcee25c1fba12b7c8d": [
+    [
+      20,
+      21,
+      "          score=3;\n"
+    ],
+    [
+      232,
+      233,
+      "      text(c,win?'放飞成功，得 3 分':'本局得 0 分',60,285,25,'#785444');\n"
+    ]
+  ],
+  "73d53d012c0b5037dcf2d56d8489776ea2cb7adb3b5b97c998c708c60212be7a": [
+    [
+      262,
+      263,
+      "    panel(c,774,35,140,42,15,'#7142B8','#caefda51');\n"
+    ]
+  ],
+  "aeb8d58c50f8fdbf68d9aa400a9c713430251c17f802422d582a637c9a037943": [
+    [
+      3,
+      3,
+      "  const redMax=1,yellowMax=3,maxScore=redMax+yellowMax;\n"
+    ],
+    [
+      23,
+      24,
+      "    if(red?redFed===redMax:yellowFed===yellowMax){\n"
+    ],
+    [
+      31,
+      32,
+      "    if(redFed===redMax&&yellowFed===yellowMax&&score===maxScore)phase='won';\n"
+    ],
+    [
+      243,
+      244,
+      "    caption(c,'得分 '+score+' / '+maxScore,480,307,25,'#c7ece3');\n"
+    ],
+    [
+      254,
+      255,
+      "    lane(c,240,true,redFed,redMax);lane(c,720,false,yellowFed,yellowMax);\n"
+    ],
+    [
+      261,
+      262,
+      "    caption(c,'红鱼喂一次 · 黄鱼喂三次',494,57,24,'#e0f5eb');\n"
+    ],
+    [
+      263,
+      264,
+      "    caption(c,'得分 '+score+' / '+maxScore,844,57,24,'#ffe8ad');\n"
+    ]
+  ],
+  "9f5d19243cd7cc6f7e0dd32596c21e4eb8bbb4c052944f22dabaaab93e93635a": [
+    [
+      17,
+      20,
+      "    if(phase==='won'||phase==='lost')return;\n    let red;\n    if(e.type==='down'){\n      if(!Number.isFinite(e.x)||!Number.isFinite(e.y)||e.x<0||e.x>=W||e.y<0||e.y>=H)return;\n      red=e.x<480;\n    }else if(e.type==='keydown'){\n      if(e.repeat||(e.code!=='ArrowLeft'&&e.code!=='ArrowRight'))return;\n      red=e.code==='ArrowLeft';\n    }else return;\n"
+    ],
+    [
+      222,
+      223,
+      "    const a=x-60;\n"
+    ],
+    [
+      226,
+      227,
+      "    caption(c,red?'点左或按左':'点右或按右',x+12,374,24);\n"
+    ]
+  ],
+  "8758ef566c55a64823600c42a288a5fed25561a1912afbebc99223feb20f6bdb": [
+    [
+      23,
+      24,
+      "    if(red?redFed===2:yellowFed===1){\n"
+    ],
+    [
+      254,
+      255,
+      "    lane(c,240,true,redFed,2);lane(c,720,false,yellowFed,1);\n"
+    ],
+    [
+      261,
+      262,
+      "    caption(c,'红鱼喂两次 · 黄鱼喂一次',494,57,24,'#e0f5eb');\n"
+    ]
+  ],
+  "8997ad8c54633700c4b854f574a5da89a62b0f713e4220ddd226e530638141c3": [
+    [
+      36,
+      37,
+      "      if(dx*dx+dy*dy>=1600){\n"
+    ],
+    [
+      212,
+      213,
+      "    label(c,'滑动≥40像素',741,401,24,'#e0e7c9');\n"
+    ]
+  ],
+  "7b29bf0146217e8a2a2c52132a4170870b5f108824f81326aa70b46f44f718c8": [
+    [
+      3,
+      4,
+      "  const dirs={ArrowLeft:[0,-1],ArrowRight:[0,1],ArrowUp:[-1,0],ArrowDown:[1,0],\n    KeyW:[-1,0],KeyA:[0,-1],KeyS:[1,0],KeyD:[0,1]};\n"
+    ],
+    [
+      208,
+      209,
+      "    label(c,'方向键 / WASD',741,280,24,'#f3e5b8');\n"
+    ]
+  ],
+  "20645daf4284c2f6a21d3c6c92eeb46cb9c78b977dfc1f8efb9df40b8464b83a": [
+    [
+      2,
+      3,
+      "  const baseY=263, kx=652, launchDistance=60;\n"
+    ],
+    [
+      18,
+      19,
+      "        if(shift < -launchDistance){\n"
+    ],
+    [
+      242,
+      243,
+      "      text(c,`上滑超过${launchDistance}像素松手`,49,299,24,'#184e50');\n"
+    ],
+    [
+      245,
+      246,
+      "        const good=shift < -launchDistance, bad=shift > 100;\n"
+    ],
+    [
+      250,
+      251,
+      "        const progress=Math.min(1,Math.abs(shift)/(shift < 0 ? launchDistance+1 : 101));\n"
+    ]
+  ],
+  "27c00d8f1d6fbda846e988514480174aa801ca9ba5876855ffcfac8a3e62a6b5": [
+    [
+      6,
+      6,
+      "    if(e.type==='keydown'&&(e.code==='ArrowUp'||e.code==='ArrowDown')){\n      const win=e.code==='ArrowUp';\n      dragging=false;\n      shift=0;\n      phase=win?'won':'lost';\n      score=win?1:0;\n      endTime=time;\n      return;\n    }\n"
+    ],
+    [
+      254,
+      255,
+      "        text(c,'触滑、拖动或按上下键',48,423,24,'#fff2d4');\n"
+    ]
+  ],
+  "33ee96e15dfdba5314b09605d388d532e2a7c0a07aa5b05b2f32c19e4c330642": [
+    [
+      3,
+      3,
+      "  const redMax=1,yellowMax=3,scoreMax=redMax+yellowMax;\n"
+    ],
+    [
+      23,
+      24,
+      "    if(red?redFed>=redMax:yellowFed>=yellowMax){\n"
+    ],
+    [
+      31,
+      32,
+      "    if(redFed===redMax&&yellowFed===yellowMax&&score===scoreMax)phase='won';\n"
+    ],
+    [
+      243,
+      244,
+      "    caption(c,'得分 '+score+' / '+scoreMax,480,307,25,'#c7ece3');\n"
+    ],
+    [
+      254,
+      255,
+      "    lane(c,240,true,redFed,redMax);lane(c,720,false,yellowFed,yellowMax);\n"
+    ],
+    [
+      261,
+      262,
+      "    caption(c,'红鱼喂一次 · 黄鱼喂三次',494,57,24,'#e0f5eb');\n"
+    ],
+    [
+      263,
+      264,
+      "    caption(c,'得分 '+score+' / '+scoreMax,844,57,24,'#ffe8ad');\n"
+    ]
+  ],
+  "eff56102545acc0a088f9570b645d4de69ca980de3822671103e2452ebf8b026": [
+    [
+      17,
+      20,
+      "    if(phase==='won'||phase==='lost')return;\n    let red;\n    if(e.type==='down'){\n      if(!Number.isFinite(e.x)||!Number.isFinite(e.y)||e.x<0||e.x>=W||e.y<0||e.y>=H)return;\n      red=e.x<480;\n    }else if(e.type==='keydown'){\n      if(e.repeat||(e.code!=='ArrowLeft'&&e.code!=='ArrowRight'))return;\n      red=e.code==='ArrowLeft';\n    }else return;\n"
+    ],
+    [
+      226,
+      227,
+      "    caption(c,red?'点左或←':'点右或→',x+12,374,24);\n"
+    ]
+  ]
+}

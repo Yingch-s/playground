@@ -1,0 +1,938 @@
+[
+  {
+    "case": "grove-color",
+    "round": 1,
+    "requests": 1,
+    "ms": 3674,
+    "reported_tokens": 5498,
+    "tokens": 5498,
+    "route": "first",
+    "grade": {
+      "verdict": "pass",
+      "signals": [
+        "start",
+        "loss",
+        "reset",
+        "win",
+        "touch"
+      ],
+      "visual": "clear",
+      "source_hash": "7194db7ad455e88fe042ac0c62cf7adbda749f2e4e07882d13fcf98b128a8009",
+      "changed_lines": 2,
+      "different_pixels": 0,
+      "pass": true,
+      "category": "ok"
+    },
+    "retries": [],
+    "attempts": [
+      {
+        "node": "edit",
+        "http": 200,
+        "input_tokens": 5435,
+        "output_tokens": 63,
+        "total_tokens": 5498,
+        "model_matches": true,
+        "ok": true,
+        "ms": 3672
+      }
+    ]
+  },
+  {
+    "case": "grove-difficulty",
+    "round": 1,
+    "requests": 1,
+    "ms": 4349,
+    "reported_tokens": 5547,
+    "tokens": 5547,
+    "route": "first",
+    "grade": {
+      "verdict": "pass",
+      "signals": [
+        "start",
+        "loss",
+        "reset",
+        "win",
+        "touch"
+      ],
+      "visual": "clear",
+      "source_hash": "bbec9838797f70f3d5bf36d28d2b8041b7784b6e9de305828da519744bb520bb",
+      "changed_lines": 4,
+      "pass": true,
+      "category": "ok"
+    },
+    "retries": [],
+    "attempts": [
+      {
+        "node": "edit",
+        "http": 200,
+        "input_tokens": 5447,
+        "output_tokens": 100,
+        "total_tokens": 5547,
+        "model_matches": true,
+        "ok": true,
+        "ms": 4344
+      }
+    ]
+  },
+  {
+    "case": "grove-input",
+    "round": 1,
+    "requests": 1,
+    "ms": 6686,
+    "reported_tokens": 5627,
+    "tokens": 5627,
+    "route": "first",
+    "grade": {
+      "verdict": "pass",
+      "signals": [
+        "start",
+        "loss",
+        "reset",
+        "win",
+        "keys",
+        "touch"
+      ],
+      "visual": "clear",
+      "source_hash": "c6c88dd80ce5aae620e3d8788d8a318c6d2c0c8d190144645d4781b9315ee83e",
+      "changed_lines": 4,
+      "pass": true,
+      "category": "ok"
+    },
+    "retries": [],
+    "attempts": [
+      {
+        "node": "edit",
+        "http": 200,
+        "input_tokens": 5439,
+        "output_tokens": 188,
+        "total_tokens": 5627,
+        "model_matches": true,
+        "ok": true,
+        "ms": 6688
+      }
+    ]
+  },
+  {
+    "case": "grove-rule",
+    "round": 1,
+    "requests": 1,
+    "ms": 2851,
+    "reported_tokens": 5475,
+    "tokens": 5475,
+    "route": "first",
+    "grade": {
+      "verdict": "pass",
+      "signals": [
+        "start",
+        "loss",
+        "reset",
+        "win",
+        "touch"
+      ],
+      "visual": "clear",
+      "source_hash": "b147139cac5d5909dee675cf9e79a8369d0b6f3eee3a17c390b9fc4577ed6747",
+      "changed_lines": 2,
+      "pass": true,
+      "category": "ok"
+    },
+    "retries": [],
+    "attempts": [
+      {
+        "node": "edit",
+        "http": 200,
+        "input_tokens": 5421,
+        "output_tokens": 54,
+        "total_tokens": 5475,
+        "model_matches": true,
+        "ok": true,
+        "ms": 2859
+      }
+    ]
+  },
+  {
+    "case": "kite-color",
+    "round": 1,
+    "requests": 1,
+    "ms": 2814,
+    "reported_tokens": 5380,
+    "tokens": 5380,
+    "route": "first",
+    "grade": {
+      "verdict": "pass",
+      "signals": [
+        "start",
+        "downlimit",
+        "loss",
+        "reset",
+        "uplimit",
+        "win",
+        "touch"
+      ],
+      "visual": "clear",
+      "source_hash": "be1e96c81001534a1b46578f74ec2baff3e193ad1842c26b92373c03a91eef9a",
+      "changed_lines": 2,
+      "different_pixels": 0,
+      "pass": true,
+      "category": "ok"
+    },
+    "retries": [],
+    "attempts": [
+      {
+        "node": "edit",
+        "http": 200,
+        "input_tokens": 5338,
+        "output_tokens": 42,
+        "total_tokens": 5380,
+        "model_matches": true,
+        "ok": true,
+        "ms": 2812
+      }
+    ]
+  },
+  {
+    "case": "kite-difficulty",
+    "round": 1,
+    "requests": 1,
+    "ms": 7767,
+    "reported_tokens": 5628,
+    "tokens": 5628,
+    "route": "first",
+    "grade": {
+      "verdict": "pass",
+      "signals": [
+        "start",
+        "downlimit",
+        "loss",
+        "reset",
+        "uplimit",
+        "win",
+        "touch"
+      ],
+      "visual": "clear",
+      "source_hash": "7344ddb77e0197ca18a3c239af79ab6f40ee42d4437a49c5ba3b0ba03ea870c6",
+      "changed_lines": 8,
+      "pass": true,
+      "category": "ok"
+    },
+    "retries": [],
+    "attempts": [
+      {
+        "node": "edit",
+        "http": 200,
+        "input_tokens": 5346,
+        "output_tokens": 282,
+        "total_tokens": 5628,
+        "model_matches": true,
+        "ok": true,
+        "ms": 7766
+      }
+    ]
+  },
+  {
+    "case": "kite-input",
+    "round": 1,
+    "requests": 1,
+    "ms": 12431,
+    "reported_tokens": 5856,
+    "tokens": 5856,
+    "route": "first",
+    "grade": {
+      "verdict": "pass",
+      "signals": [
+        "start",
+        "downlimit",
+        "loss",
+        "reset",
+        "uplimit",
+        "win",
+        "keys",
+        "badkeys",
+        "touch"
+      ],
+      "visual": "clear",
+      "source_hash": "8ae2a5db4fe3686d473395bc71c0bc0a35555e2f88fd1f80349f04efb17d4645",
+      "changed_lines": 10,
+      "pass": true,
+      "category": "ok"
+    },
+    "retries": [],
+    "attempts": [
+      {
+        "node": "edit",
+        "http": 200,
+        "input_tokens": 5338,
+        "output_tokens": 518,
+        "total_tokens": 5856,
+        "model_matches": true,
+        "ok": true,
+        "ms": 12437
+      }
+    ]
+  },
+  {
+    "case": "kite-rule",
+    "round": 1,
+    "requests": 1,
+    "ms": 2896,
+    "reported_tokens": 5384,
+    "tokens": 5384,
+    "route": "first",
+    "grade": {
+      "verdict": "pass",
+      "signals": [
+        "start",
+        "downlimit",
+        "loss",
+        "reset",
+        "uplimit",
+        "win",
+        "touch"
+      ],
+      "visual": "clear",
+      "source_hash": "fffbe4385ef7d624da89a998ec5414932b90f52951324bbcee25c1fba12b7c8d",
+      "changed_lines": 4,
+      "pass": true,
+      "category": "ok"
+    },
+    "retries": [],
+    "attempts": [
+      {
+        "node": "edit",
+        "http": 200,
+        "input_tokens": 5336,
+        "output_tokens": 48,
+        "total_tokens": 5384,
+        "model_matches": true,
+        "ok": true,
+        "ms": 2891
+      }
+    ]
+  },
+  {
+    "case": "reef-color",
+    "round": 1,
+    "requests": 1,
+    "ms": 3048,
+    "reported_tokens": 6397,
+    "tokens": 6397,
+    "route": "first",
+    "grade": {
+      "verdict": "pass",
+      "signals": [
+        "start",
+        "loss",
+        "reset",
+        "over",
+        "before",
+        "win",
+        "touch"
+      ],
+      "visual": "review",
+      "source_hash": "73d53d012c0b5037dcf2d56d8489776ea2cb7adb3b5b97c998c708c60212be7a",
+      "changed_lines": 2,
+      "different_pixels": 0,
+      "pass": true,
+      "category": "ok"
+    },
+    "retries": [],
+    "attempts": [
+      {
+        "node": "edit",
+        "http": 200,
+        "input_tokens": 6333,
+        "output_tokens": 64,
+        "total_tokens": 6397,
+        "model_matches": true,
+        "ok": true,
+        "ms": 3047
+      }
+    ]
+  },
+  {
+    "case": "reef-difficulty",
+    "round": 1,
+    "requests": 1,
+    "ms": 10965,
+    "reported_tokens": 6823,
+    "tokens": 6823,
+    "route": "first",
+    "grade": {
+      "verdict": "pass",
+      "signals": [
+        "start",
+        "loss",
+        "reset",
+        "over",
+        "before",
+        "win",
+        "touch"
+      ],
+      "visual": "clear",
+      "source_hash": "aeb8d58c50f8fdbf68d9aa400a9c713430251c17f802422d582a637c9a037943",
+      "changed_lines": 13,
+      "pass": true,
+      "category": "ok"
+    },
+    "retries": [],
+    "attempts": [
+      {
+        "node": "edit",
+        "http": 200,
+        "input_tokens": 6377,
+        "output_tokens": 446,
+        "total_tokens": 6823,
+        "model_matches": true,
+        "ok": true,
+        "ms": 10969
+      }
+    ]
+  },
+  {
+    "case": "reef-input",
+    "round": 1,
+    "requests": 1,
+    "ms": 22579,
+    "reported_tokens": 7362,
+    "tokens": 7362,
+    "route": "first",
+    "grade": {
+      "verdict": "pass",
+      "signals": [
+        "start",
+        "loss",
+        "reset",
+        "over",
+        "before",
+        "win",
+        "keys",
+        "badkeys",
+        "touch"
+      ],
+      "visual": "clear",
+      "source_hash": "9f5d19243cd7cc6f7e0dd32596c21e4eb8bbb4c052944f22dabaaab93e93635a",
+      "changed_lines": 16,
+      "pass": true,
+      "category": "ok"
+    },
+    "retries": [],
+    "attempts": [
+      {
+        "node": "edit",
+        "http": 200,
+        "input_tokens": 6355,
+        "output_tokens": 1007,
+        "total_tokens": 7362,
+        "model_matches": true,
+        "ok": true,
+        "ms": 22578
+      }
+    ]
+  },
+  {
+    "case": "reef-rule",
+    "round": 1,
+    "requests": 1,
+    "ms": 5450,
+    "reported_tokens": 6521,
+    "tokens": 6521,
+    "route": "first",
+    "grade": {
+      "verdict": "pass",
+      "signals": [
+        "start",
+        "loss",
+        "reset",
+        "over",
+        "before",
+        "win",
+        "touch"
+      ],
+      "visual": "clear",
+      "source_hash": "8758ef566c55a64823600c42a288a5fed25561a1912afbebc99223feb20f6bdb",
+      "changed_lines": 6,
+      "pass": true,
+      "category": "ok"
+    },
+    "retries": [],
+    "attempts": [
+      {
+        "node": "edit",
+        "http": 200,
+        "input_tokens": 6365,
+        "output_tokens": 156,
+        "total_tokens": 6521,
+        "model_matches": true,
+        "ok": true,
+        "ms": 5453
+      }
+    ]
+  },
+  {
+    "case": "grove-color",
+    "round": 2,
+    "requests": 1,
+    "ms": 3181,
+    "reported_tokens": 5498,
+    "tokens": 5498,
+    "route": "first",
+    "grade": {
+      "verdict": "pass",
+      "signals": [
+        "start",
+        "loss",
+        "reset",
+        "win",
+        "touch"
+      ],
+      "visual": "clear",
+      "source_hash": "7194db7ad455e88fe042ac0c62cf7adbda749f2e4e07882d13fcf98b128a8009",
+      "changed_lines": 2,
+      "different_pixels": 0,
+      "pass": true,
+      "category": "ok"
+    },
+    "retries": [],
+    "attempts": [
+      {
+        "node": "edit",
+        "http": 200,
+        "input_tokens": 5435,
+        "output_tokens": 63,
+        "total_tokens": 5498,
+        "model_matches": true,
+        "ok": true,
+        "ms": 3188
+      }
+    ]
+  },
+  {
+    "case": "grove-difficulty",
+    "round": 2,
+    "requests": 1,
+    "ms": 4387,
+    "reported_tokens": 5567,
+    "tokens": 5567,
+    "route": "first",
+    "grade": {
+      "verdict": "pass",
+      "signals": [
+        "start",
+        "loss",
+        "reset",
+        "win",
+        "touch"
+      ],
+      "visual": "clear",
+      "source_hash": "8997ad8c54633700c4b854f574a5da89a62b0f713e4220ddd226e530638141c3",
+      "changed_lines": 4,
+      "pass": true,
+      "category": "ok"
+    },
+    "retries": [],
+    "attempts": [
+      {
+        "node": "edit",
+        "http": 200,
+        "input_tokens": 5447,
+        "output_tokens": 120,
+        "total_tokens": 5567,
+        "model_matches": true,
+        "ok": true,
+        "ms": 4375
+      }
+    ]
+  },
+  {
+    "case": "grove-input",
+    "round": 2,
+    "requests": 1,
+    "ms": 5753,
+    "reported_tokens": 5630,
+    "tokens": 5630,
+    "route": "first",
+    "grade": {
+      "verdict": "pass",
+      "signals": [
+        "start",
+        "loss",
+        "reset",
+        "win",
+        "keys",
+        "touch"
+      ],
+      "visual": "clear",
+      "source_hash": "7b29bf0146217e8a2a2c52132a4170870b5f108824f81326aa70b46f44f718c8",
+      "changed_lines": 5,
+      "pass": true,
+      "category": "ok"
+    },
+    "retries": [],
+    "attempts": [
+      {
+        "node": "edit",
+        "http": 200,
+        "input_tokens": 5439,
+        "output_tokens": 191,
+        "total_tokens": 5630,
+        "model_matches": true,
+        "ok": true,
+        "ms": 5750
+      }
+    ]
+  },
+  {
+    "case": "grove-rule",
+    "round": 2,
+    "requests": 1,
+    "ms": 3116,
+    "reported_tokens": 5475,
+    "tokens": 5475,
+    "route": "first",
+    "grade": {
+      "verdict": "pass",
+      "signals": [
+        "start",
+        "loss",
+        "reset",
+        "win",
+        "touch"
+      ],
+      "visual": "clear",
+      "source_hash": "b147139cac5d5909dee675cf9e79a8369d0b6f3eee3a17c390b9fc4577ed6747",
+      "changed_lines": 2,
+      "pass": true,
+      "category": "ok"
+    },
+    "retries": [],
+    "attempts": [
+      {
+        "node": "edit",
+        "http": 200,
+        "input_tokens": 5421,
+        "output_tokens": 54,
+        "total_tokens": 5475,
+        "model_matches": true,
+        "ok": true,
+        "ms": 3110
+      }
+    ]
+  },
+  {
+    "case": "kite-color",
+    "round": 2,
+    "requests": 1,
+    "ms": 2996,
+    "reported_tokens": 5380,
+    "tokens": 5380,
+    "route": "first",
+    "grade": {
+      "verdict": "pass",
+      "signals": [
+        "start",
+        "downlimit",
+        "loss",
+        "reset",
+        "uplimit",
+        "win",
+        "touch"
+      ],
+      "visual": "clear",
+      "source_hash": "be1e96c81001534a1b46578f74ec2baff3e193ad1842c26b92373c03a91eef9a",
+      "changed_lines": 2,
+      "different_pixels": 0,
+      "pass": true,
+      "category": "ok"
+    },
+    "retries": [],
+    "attempts": [
+      {
+        "node": "edit",
+        "http": 200,
+        "input_tokens": 5338,
+        "output_tokens": 42,
+        "total_tokens": 5380,
+        "model_matches": true,
+        "ok": true,
+        "ms": 2985
+      }
+    ]
+  },
+  {
+    "case": "kite-difficulty",
+    "round": 2,
+    "requests": 1,
+    "ms": 7938,
+    "reported_tokens": 5608,
+    "tokens": 5608,
+    "route": "first",
+    "grade": {
+      "verdict": "pass",
+      "signals": [
+        "start",
+        "downlimit",
+        "loss",
+        "reset",
+        "uplimit",
+        "win",
+        "touch"
+      ],
+      "visual": "clear",
+      "source_hash": "20645daf4284c2f6a21d3c6c92eeb46cb9c78b977dfc1f8efb9df40b8464b83a",
+      "changed_lines": 10,
+      "pass": true,
+      "category": "ok"
+    },
+    "retries": [],
+    "attempts": [
+      {
+        "node": "edit",
+        "http": 200,
+        "input_tokens": 5346,
+        "output_tokens": 262,
+        "total_tokens": 5608,
+        "model_matches": true,
+        "ok": true,
+        "ms": 7937
+      }
+    ]
+  },
+  {
+    "case": "kite-input",
+    "round": 2,
+    "requests": 1,
+    "ms": 11631,
+    "reported_tokens": 5784,
+    "tokens": 5784,
+    "route": "first",
+    "grade": {
+      "verdict": "pass",
+      "signals": [
+        "start",
+        "downlimit",
+        "loss",
+        "reset",
+        "uplimit",
+        "win",
+        "keys",
+        "badkeys",
+        "touch"
+      ],
+      "visual": "clear",
+      "source_hash": "27c00d8f1d6fbda846e988514480174aa801ca9ba5876855ffcfac8a3e62a6b5",
+      "changed_lines": 11,
+      "pass": true,
+      "category": "ok"
+    },
+    "retries": [],
+    "attempts": [
+      {
+        "node": "edit",
+        "http": 200,
+        "input_tokens": 5338,
+        "output_tokens": 446,
+        "total_tokens": 5784,
+        "model_matches": true,
+        "ok": true,
+        "ms": 11641
+      }
+    ]
+  },
+  {
+    "case": "kite-rule",
+    "round": 2,
+    "requests": 1,
+    "ms": 3169,
+    "reported_tokens": 5382,
+    "tokens": 5382,
+    "route": "first",
+    "grade": {
+      "verdict": "pass",
+      "signals": [
+        "start",
+        "downlimit",
+        "loss",
+        "reset",
+        "uplimit",
+        "win",
+        "touch"
+      ],
+      "visual": "clear",
+      "source_hash": "fffbe4385ef7d624da89a998ec5414932b90f52951324bbcee25c1fba12b7c8d",
+      "changed_lines": 4,
+      "pass": true,
+      "category": "ok"
+    },
+    "retries": [],
+    "attempts": [
+      {
+        "node": "edit",
+        "http": 200,
+        "input_tokens": 5336,
+        "output_tokens": 46,
+        "total_tokens": 5382,
+        "model_matches": true,
+        "ok": true,
+        "ms": 3156
+      }
+    ]
+  },
+  {
+    "case": "reef-color",
+    "round": 2,
+    "requests": 1,
+    "ms": 3535,
+    "reported_tokens": 6397,
+    "tokens": 6397,
+    "route": "first",
+    "grade": {
+      "verdict": "pass",
+      "signals": [
+        "start",
+        "loss",
+        "reset",
+        "over",
+        "before",
+        "win",
+        "touch"
+      ],
+      "visual": "review",
+      "source_hash": "73d53d012c0b5037dcf2d56d8489776ea2cb7adb3b5b97c998c708c60212be7a",
+      "changed_lines": 2,
+      "different_pixels": 0,
+      "pass": true,
+      "category": "ok"
+    },
+    "retries": [],
+    "attempts": [
+      {
+        "node": "edit",
+        "http": 200,
+        "input_tokens": 6333,
+        "output_tokens": 64,
+        "total_tokens": 6397,
+        "model_matches": true,
+        "ok": true,
+        "ms": 3531
+      }
+    ]
+  },
+  {
+    "case": "reef-difficulty",
+    "round": 2,
+    "requests": 1,
+    "ms": 11222,
+    "reported_tokens": 6824,
+    "tokens": 6824,
+    "route": "first",
+    "grade": {
+      "verdict": "pass",
+      "signals": [
+        "start",
+        "loss",
+        "reset",
+        "over",
+        "before",
+        "win",
+        "touch"
+      ],
+      "visual": "clear",
+      "source_hash": "33ee96e15dfdba5314b09605d388d532e2a7c0a07aa5b05b2f32c19e4c330642",
+      "changed_lines": 13,
+      "pass": true,
+      "category": "ok"
+    },
+    "retries": [],
+    "attempts": [
+      {
+        "node": "edit",
+        "http": 200,
+        "input_tokens": 6377,
+        "output_tokens": 447,
+        "total_tokens": 6824,
+        "model_matches": true,
+        "ok": true,
+        "ms": 11219
+      }
+    ]
+  },
+  {
+    "case": "reef-input",
+    "round": 2,
+    "requests": 1,
+    "ms": 11986,
+    "reported_tokens": 6842,
+    "tokens": 6842,
+    "route": "first",
+    "grade": {
+      "verdict": "pass",
+      "signals": [
+        "start",
+        "loss",
+        "reset",
+        "over",
+        "before",
+        "win",
+        "keys",
+        "badkeys",
+        "touch"
+      ],
+      "visual": "clear",
+      "source_hash": "eff56102545acc0a088f9570b645d4de69ca980de3822671103e2452ebf8b026",
+      "changed_lines": 14,
+      "pass": true,
+      "category": "ok"
+    },
+    "retries": [],
+    "attempts": [
+      {
+        "node": "edit",
+        "http": 200,
+        "input_tokens": 6355,
+        "output_tokens": 487,
+        "total_tokens": 6842,
+        "model_matches": true,
+        "ok": true,
+        "ms": 12000
+      }
+    ]
+  },
+  {
+    "case": "reef-rule",
+    "round": 2,
+    "requests": 1,
+    "ms": 5292,
+    "reported_tokens": 6521,
+    "tokens": 6521,
+    "route": "first",
+    "grade": {
+      "verdict": "pass",
+      "signals": [
+        "start",
+        "loss",
+        "reset",
+        "over",
+        "before",
+        "win",
+        "touch"
+      ],
+      "visual": "clear",
+      "source_hash": "8758ef566c55a64823600c42a288a5fed25561a1912afbebc99223feb20f6bdb",
+      "changed_lines": 6,
+      "pass": true,
+      "category": "ok"
+    },
+    "retries": [],
+    "attempts": [
+      {
+        "node": "edit",
+        "http": 200,
+        "input_tokens": 6365,
+        "output_tokens": 156,
+        "total_tokens": 6521,
+        "model_matches": true,
+        "ok": true,
+        "ms": 5281
+      }
+    ]
+  }
+]

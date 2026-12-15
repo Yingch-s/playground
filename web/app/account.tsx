@@ -118,6 +118,7 @@ function AccessDialog({destination, done, close}: {
 
 export function Account({user, setUser, destination, setDestination, protectedPage}: Props) {
   const box = useRef<HTMLDivElement>(null);
+  const profile = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -197,10 +198,30 @@ export function Account({user, setUser, destination, setDestination, protectedPa
     </button>
     {open && <section className="accountMenu" aria-label="账户菜单">
       <strong>{user.display_name}</strong><small>{user.email}</small><hr/>
+      <button onClick={()=>{setOpen(false);setError("");profile.current?.showModal();}}><Icon name="edit" size={17}/>公开署名</button>
       <a href="/create"><Icon name="wand" size={17}/>创作工作室</a>
       {user.role === "maintainer" && <a href="/admin"><Icon name="grid" size={17}/>平台维护</a>}
       <button disabled={busy} onClick={signOut}><Icon name="back" size={17}/>{busy?"正在退出…":"退出登录"}</button>
       {error && <p role="alert" className="formError">{error}</p>}
     </section>}
+    <dialog ref={profile} className="access" aria-label="公开署名">
+      <form className="accessBody vstack" onSubmit={async e=>{
+        e.preventDefault();
+        if (busy) return;
+        const author=new FormData(e.currentTarget).get("author");
+        setBusy(true);setError("");
+        try {
+          const result=await send<{display_name:string}>("profile",{author},"PUT");
+          setUser({...user,display_name:result.display_name});
+          notifyTabs();profile.current?.close();
+        }catch(err){setError(errorMessage(err));}finally{setBusy(false);}
+      }}>
+        <div className="between"><h2>公开署名</h2><button type="button" className="icon" aria-label="关闭" onClick={()=>profile.current?.close()}><Icon name="close"/></button></div>
+        <label className="field">默认署名<input className="entry" name="author" minLength={2} maxLength={24} defaultValue={user.display_name} required/></label>
+        <small>使用 2 至 24 个文字、数字、空格或连接符。你也可以为每款作品单独署名。已送审和已发布作品不受影响。</small>
+        {error&&<p role="alert" className="formError">{error}</p>}
+        <button className="primary" disabled={busy}>保存署名</button>
+      </form>
+    </dialog>
   </div>;
 }

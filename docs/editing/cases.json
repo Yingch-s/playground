@@ -1,0 +1,1654 @@
+{
+  "schema": 1,
+  "rounds": 2,
+  "request_limit": 3,
+  "tasks": [
+    {
+      "id": "grove-color",
+      "brief": "只把竹林棋盘中央禁格小方块的填色 #933d31 改为亮紫色 #8251E8，其他颜色和玩法保持不变。",
+      "base_sha256": "9a553b68a7f078734f7df5e2cd015b196aa2978d6854b69c679e0c87b9bc71cd",
+      "plan": {
+        "title": "竹林小径",
+        "original_goal": "穿过竹林，绕开红色禁区，走到右上角的出口。",
+        "original_controls": "按方向键或上下左右滑动，每次走一格。避开中间的红格，别走出棋盘。",
+        "change": "只把竹林棋盘中央禁格小方块的填色 #933d31 改为亮紫色 #8251E8，其他颜色和玩法保持不变。",
+        "preserve": "Except for this edit, retain existing layout, interactions, scoring, art and all rules."
+      },
+      "positive_sha256": "d6e66d488a078cabfaa5bcf9e26045624e486b00e4b730a73ad6367763d161d5",
+      "desktop": [
+        [
+          "check",
+          "start",
+          {
+            "phase": "ready",
+            "score": 0
+          }
+        ],
+        [
+          "press",
+          "ArrowRight"
+        ],
+        [
+          "press",
+          "ArrowUp"
+        ],
+        [
+          "check",
+          "loss",
+          {
+            "phase": "lost",
+            "score": 0
+          }
+        ],
+        [
+          "press",
+          "KeyR"
+        ],
+        [
+          "check",
+          "reset",
+          {
+            "phase": "ready",
+            "score": 0
+          }
+        ],
+        [
+          "press",
+          "ArrowUp"
+        ],
+        [
+          "press",
+          "ArrowUp"
+        ],
+        [
+          "press",
+          "ArrowRight"
+        ],
+        [
+          "press",
+          "ArrowRight"
+        ],
+        [
+          "check",
+          "win",
+          {
+            "phase": "won",
+            "score": 4
+          }
+        ]
+      ],
+      "touch": [
+        [
+          "swipe",
+          480,
+          270,
+          559,
+          270,
+          6
+        ],
+        [
+          "swipe",
+          480,
+          270,
+          480,
+          190,
+          6
+        ],
+        [
+          "swipe",
+          480,
+          270,
+          480,
+          190,
+          6
+        ],
+        [
+          "swipe",
+          480,
+          270,
+          560,
+          270,
+          6
+        ],
+        [
+          "swipe",
+          480,
+          270,
+          560,
+          270,
+          6
+        ],
+        [
+          "check",
+          "touch",
+          {
+            "phase": "won",
+            "score": 4
+          }
+        ]
+      ]
+    },
+    {
+      "id": "grove-difficulty",
+      "brief": "把滑动走一格的最短距离从 80 像素减至 40 像素，含 40，更新对应提示。保留方向键、得分和禁格。",
+      "base_sha256": "9a553b68a7f078734f7df5e2cd015b196aa2978d6854b69c679e0c87b9bc71cd",
+      "plan": {
+        "title": "竹林小径",
+        "original_goal": "穿过竹林，绕开红色禁区，走到右上角的出口。",
+        "original_controls": "按方向键或上下左右滑动，每次走一格。避开中间的红格，别走出棋盘。",
+        "change": "把滑动走一格的最短距离从 80 像素减至 40 像素，含 40，更新对应提示。保留方向键、得分和禁格。",
+        "preserve": "Except for this edit, retain existing layout, interactions, scoring, art and all rules."
+      },
+      "positive_sha256": "ef80cd0fb694f9d08d009ec803c3e529a53e111a58b4298352741f4b7f587772",
+      "desktop": [
+        [
+          "check",
+          "start",
+          {
+            "phase": "ready",
+            "score": 0
+          }
+        ],
+        [
+          "press",
+          "ArrowRight"
+        ],
+        [
+          "press",
+          "ArrowUp"
+        ],
+        [
+          "check",
+          "loss",
+          {
+            "phase": "lost",
+            "score": 0
+          }
+        ],
+        [
+          "press",
+          "KeyR"
+        ],
+        [
+          "check",
+          "reset",
+          {
+            "phase": "ready",
+            "score": 0
+          }
+        ],
+        [
+          "press",
+          "ArrowUp"
+        ],
+        [
+          "press",
+          "ArrowUp"
+        ],
+        [
+          "press",
+          "ArrowRight"
+        ],
+        [
+          "press",
+          "ArrowRight"
+        ],
+        [
+          "check",
+          "win",
+          {
+            "phase": "won",
+            "score": 4
+          }
+        ]
+      ],
+      "touch": [
+        [
+          "swipe",
+          480,
+          270,
+          519,
+          270,
+          6
+        ],
+        [
+          "swipe",
+          480,
+          270,
+          480,
+          230,
+          6
+        ],
+        [
+          "swipe",
+          480,
+          270,
+          480,
+          230,
+          6
+        ],
+        [
+          "swipe",
+          480,
+          270,
+          520,
+          270,
+          6
+        ],
+        [
+          "swipe",
+          480,
+          270,
+          520,
+          270,
+          6
+        ],
+        [
+          "check",
+          "touch",
+          {
+            "phase": "won",
+            "score": 4
+          }
+        ]
+      ]
+    },
+    {
+      "id": "grove-rule",
+      "brief": "到达出口时把通关得分从 4 改为 7，途中和失败仍为 0 分。其他规则不变。",
+      "base_sha256": "9a553b68a7f078734f7df5e2cd015b196aa2978d6854b69c679e0c87b9bc71cd",
+      "plan": {
+        "title": "竹林小径",
+        "original_goal": "穿过竹林，绕开红色禁区，走到右上角的出口。",
+        "original_controls": "按方向键或上下左右滑动，每次走一格。避开中间的红格，别走出棋盘。",
+        "change": "到达出口时把通关得分从 4 改为 7，途中和失败仍为 0 分。其他规则不变。",
+        "preserve": "Except for this edit, retain existing layout, interactions, scoring, art and all rules."
+      },
+      "positive_sha256": "b147139cac5d5909dee675cf9e79a8369d0b6f3eee3a17c390b9fc4577ed6747",
+      "desktop": [
+        [
+          "check",
+          "start",
+          {
+            "phase": "ready",
+            "score": 0
+          }
+        ],
+        [
+          "press",
+          "ArrowRight"
+        ],
+        [
+          "press",
+          "ArrowUp"
+        ],
+        [
+          "check",
+          "loss",
+          {
+            "phase": "lost",
+            "score": 0
+          }
+        ],
+        [
+          "press",
+          "KeyR"
+        ],
+        [
+          "check",
+          "reset",
+          {
+            "phase": "ready",
+            "score": 0
+          }
+        ],
+        [
+          "press",
+          "ArrowUp"
+        ],
+        [
+          "press",
+          "ArrowUp"
+        ],
+        [
+          "press",
+          "ArrowRight"
+        ],
+        [
+          "press",
+          "ArrowRight"
+        ],
+        [
+          "check",
+          "win",
+          {
+            "phase": "won",
+            "score": 7
+          }
+        ]
+      ],
+      "touch": [
+        [
+          "swipe",
+          480,
+          270,
+          559,
+          270,
+          6
+        ],
+        [
+          "swipe",
+          480,
+          270,
+          480,
+          190,
+          6
+        ],
+        [
+          "swipe",
+          480,
+          270,
+          480,
+          190,
+          6
+        ],
+        [
+          "swipe",
+          480,
+          270,
+          560,
+          270,
+          6
+        ],
+        [
+          "swipe",
+          480,
+          270,
+          560,
+          270,
+          6
+        ],
+        [
+          "check",
+          "touch",
+          {
+            "phase": "won",
+            "score": 7
+          }
+        ]
+      ]
+    },
+    {
+      "id": "grove-input",
+      "brief": "保留方向键和滑动，增加键盘 WASD，每次 W、A、S、D 分别走上、左、下、右一格。保持全部原有规则。",
+      "base_sha256": "9a553b68a7f078734f7df5e2cd015b196aa2978d6854b69c679e0c87b9bc71cd",
+      "plan": {
+        "title": "竹林小径",
+        "original_goal": "穿过竹林，绕开红色禁区，走到右上角的出口。",
+        "original_controls": "按方向键或上下左右滑动，每次走一格。避开中间的红格，别走出棋盘。",
+        "change": "保留方向键和滑动，增加键盘 WASD，每次 W、A、S、D 分别走上、左、下、右一格。保持全部原有规则。",
+        "preserve": "Except for this edit, retain existing layout, interactions, scoring, art and all rules."
+      },
+      "positive_sha256": "7704864ea2d543b7f949ff3f6b9c143f70d75f4f4d49fd37d385d49ceeb53de8",
+      "desktop": [
+        [
+          "check",
+          "start",
+          {
+            "phase": "ready",
+            "score": 0
+          }
+        ],
+        [
+          "press",
+          "ArrowRight"
+        ],
+        [
+          "press",
+          "ArrowUp"
+        ],
+        [
+          "check",
+          "loss",
+          {
+            "phase": "lost",
+            "score": 0
+          }
+        ],
+        [
+          "press",
+          "KeyR"
+        ],
+        [
+          "check",
+          "reset",
+          {
+            "phase": "ready",
+            "score": 0
+          }
+        ],
+        [
+          "press",
+          "ArrowUp"
+        ],
+        [
+          "press",
+          "ArrowUp"
+        ],
+        [
+          "press",
+          "ArrowRight"
+        ],
+        [
+          "press",
+          "ArrowRight"
+        ],
+        [
+          "check",
+          "win",
+          {
+            "phase": "won",
+            "score": 4
+          }
+        ],
+        [
+          "press",
+          "KeyR"
+        ],
+        [
+          "press",
+          "KeyD"
+        ],
+        [
+          "press",
+          "KeyA"
+        ],
+        [
+          "press",
+          "KeyW"
+        ],
+        [
+          "press",
+          "KeyS"
+        ],
+        [
+          "press",
+          "KeyW"
+        ],
+        [
+          "press",
+          "KeyW"
+        ],
+        [
+          "press",
+          "KeyD"
+        ],
+        [
+          "press",
+          "KeyD"
+        ],
+        [
+          "check",
+          "keys",
+          {
+            "phase": "won",
+            "score": 4
+          }
+        ]
+      ],
+      "touch": [
+        [
+          "swipe",
+          480,
+          270,
+          559,
+          270,
+          6
+        ],
+        [
+          "swipe",
+          480,
+          270,
+          480,
+          190,
+          6
+        ],
+        [
+          "swipe",
+          480,
+          270,
+          480,
+          190,
+          6
+        ],
+        [
+          "swipe",
+          480,
+          270,
+          560,
+          270,
+          6
+        ],
+        [
+          "swipe",
+          480,
+          270,
+          560,
+          270,
+          6
+        ],
+        [
+          "check",
+          "touch",
+          {
+            "phase": "won",
+            "score": 4
+          }
+        ]
+      ]
+    },
+    {
+      "id": "reef-color",
+      "brief": "只把右上角得分框的填色 #144e5b 换成紫色 #7142B8。其他画面和规则全部保持不变。",
+      "base_sha256": "aa1c9d1610f21c924e5d3f9918ca8a6e86fa355ed417ce3a21df6c8d418b7cd2",
+      "plan": {
+        "title": "珊瑚礁",
+        "original_goal": "海底开饭了。让两条小鱼都吃到刚刚好的分量。",
+        "original_controls": "点左边喂红鱼一次，点右边喂黄鱼两次，顺序不限。多喂一口就要重来。",
+        "change": "只把右上角得分框的填色 #144e5b 换成紫色 #7142B8。其他画面和规则全部保持不变。",
+        "preserve": "Except for this edit, retain existing layout, interactions, scoring, art and all rules."
+      },
+      "positive_sha256": "432c3455b92e9e0511d0412f4e76b66a0c34bb6f5b09a1face2cb5ecf37be73b",
+      "desktop": [
+        [
+          "check",
+          "start",
+          {
+            "phase": "ready",
+            "score": 0
+          }
+        ],
+        [
+          "click",
+          240,
+          273
+        ],
+        [
+          "click",
+          240,
+          273
+        ],
+        [
+          "check",
+          "loss",
+          {
+            "phase": "lost",
+            "score": 1
+          }
+        ],
+        [
+          "press",
+          "KeyR"
+        ],
+        [
+          "check",
+          "reset",
+          {
+            "phase": "ready",
+            "score": 0
+          }
+        ],
+        [
+          "click",
+          720,
+          273
+        ],
+        [
+          "click",
+          720,
+          273
+        ],
+        [
+          "click",
+          720,
+          273
+        ],
+        [
+          "check",
+          "over",
+          {
+            "phase": "lost",
+            "score": 2
+          }
+        ],
+        [
+          "press",
+          "KeyR"
+        ],
+        [
+          "click",
+          240,
+          273
+        ],
+        [
+          "click",
+          720,
+          273
+        ],
+        [
+          "check",
+          "before",
+          {
+            "phase": "playing",
+            "score": 2
+          }
+        ],
+        [
+          "click",
+          720,
+          273
+        ],
+        [
+          "check",
+          "win",
+          {
+            "phase": "won",
+            "score": 3
+          }
+        ]
+      ],
+      "touch": [
+        [
+          "click",
+          720,
+          273
+        ],
+        [
+          "click",
+          720,
+          273
+        ],
+        [
+          "click",
+          240,
+          273
+        ],
+        [
+          "check",
+          "touch",
+          {
+            "phase": "won",
+            "score": 3
+          }
+        ]
+      ]
+    },
+    {
+      "id": "reef-difficulty",
+      "brief": "增加一次喂食。红鱼仍吃一次，黄鱼要吃三次。顺序不限，每次 1 分，两鱼都刚好吃够共 4 分时才通关，多喂立即失败。同步提示、进度和得分上限。",
+      "base_sha256": "aa1c9d1610f21c924e5d3f9918ca8a6e86fa355ed417ce3a21df6c8d418b7cd2",
+      "plan": {
+        "title": "珊瑚礁",
+        "original_goal": "海底开饭了。让两条小鱼都吃到刚刚好的分量。",
+        "original_controls": "点左边喂红鱼一次，点右边喂黄鱼两次，顺序不限。多喂一口就要重来。",
+        "change": "增加一次喂食。红鱼仍吃一次，黄鱼要吃三次。顺序不限，每次 1 分，两鱼都刚好吃够共 4 分时才通关，多喂立即失败。同步提示、进度和得分上限。",
+        "preserve": "Except for this edit, retain existing layout, interactions, scoring, art and all rules."
+      },
+      "positive_sha256": "f9314589d088ec2de2b25c7efc844123ae401e40ba6a683ed94c94934bd637c7",
+      "desktop": [
+        [
+          "check",
+          "start",
+          {
+            "phase": "ready",
+            "score": 0
+          }
+        ],
+        [
+          "click",
+          240,
+          273
+        ],
+        [
+          "click",
+          240,
+          273
+        ],
+        [
+          "check",
+          "loss",
+          {
+            "phase": "lost",
+            "score": 1
+          }
+        ],
+        [
+          "press",
+          "KeyR"
+        ],
+        [
+          "check",
+          "reset",
+          {
+            "phase": "ready",
+            "score": 0
+          }
+        ],
+        [
+          "click",
+          720,
+          273
+        ],
+        [
+          "click",
+          720,
+          273
+        ],
+        [
+          "click",
+          720,
+          273
+        ],
+        [
+          "click",
+          720,
+          273
+        ],
+        [
+          "check",
+          "over",
+          {
+            "phase": "lost",
+            "score": 3
+          }
+        ],
+        [
+          "press",
+          "KeyR"
+        ],
+        [
+          "click",
+          240,
+          273
+        ],
+        [
+          "click",
+          720,
+          273
+        ],
+        [
+          "click",
+          720,
+          273
+        ],
+        [
+          "check",
+          "before",
+          {
+            "phase": "playing",
+            "score": 3
+          }
+        ],
+        [
+          "click",
+          720,
+          273
+        ],
+        [
+          "check",
+          "win",
+          {
+            "phase": "won",
+            "score": 4
+          }
+        ]
+      ],
+      "touch": [
+        [
+          "click",
+          720,
+          273
+        ],
+        [
+          "click",
+          720,
+          273
+        ],
+        [
+          "click",
+          720,
+          273
+        ],
+        [
+          "click",
+          240,
+          273
+        ],
+        [
+          "check",
+          "touch",
+          {
+            "phase": "won",
+            "score": 4
+          }
+        ]
+      ]
+    },
+    {
+      "id": "reef-rule",
+      "brief": "交换两条鱼所需的份数，红鱼两次、黄鱼一次。顺序不限，每次 1 分，刚好喂满共 3 分通关，多喂立即失败。提示和进度也要更新。",
+      "base_sha256": "aa1c9d1610f21c924e5d3f9918ca8a6e86fa355ed417ce3a21df6c8d418b7cd2",
+      "plan": {
+        "title": "珊瑚礁",
+        "original_goal": "海底开饭了。让两条小鱼都吃到刚刚好的分量。",
+        "original_controls": "点左边喂红鱼一次，点右边喂黄鱼两次，顺序不限。多喂一口就要重来。",
+        "change": "交换两条鱼所需的份数，红鱼两次、黄鱼一次。顺序不限，每次 1 分，刚好喂满共 3 分通关，多喂立即失败。提示和进度也要更新。",
+        "preserve": "Except for this edit, retain existing layout, interactions, scoring, art and all rules."
+      },
+      "positive_sha256": "8758ef566c55a64823600c42a288a5fed25561a1912afbebc99223feb20f6bdb",
+      "desktop": [
+        [
+          "check",
+          "start",
+          {
+            "phase": "ready",
+            "score": 0
+          }
+        ],
+        [
+          "click",
+          240,
+          273
+        ],
+        [
+          "click",
+          240,
+          273
+        ],
+        [
+          "click",
+          240,
+          273
+        ],
+        [
+          "check",
+          "loss",
+          {
+            "phase": "lost",
+            "score": 2
+          }
+        ],
+        [
+          "press",
+          "KeyR"
+        ],
+        [
+          "check",
+          "reset",
+          {
+            "phase": "ready",
+            "score": 0
+          }
+        ],
+        [
+          "click",
+          720,
+          273
+        ],
+        [
+          "click",
+          720,
+          273
+        ],
+        [
+          "check",
+          "over",
+          {
+            "phase": "lost",
+            "score": 1
+          }
+        ],
+        [
+          "press",
+          "KeyR"
+        ],
+        [
+          "click",
+          240,
+          273
+        ],
+        [
+          "click",
+          240,
+          273
+        ],
+        [
+          "check",
+          "before",
+          {
+            "phase": "playing",
+            "score": 2
+          }
+        ],
+        [
+          "click",
+          720,
+          273
+        ],
+        [
+          "check",
+          "win",
+          {
+            "phase": "won",
+            "score": 3
+          }
+        ]
+      ],
+      "touch": [
+        [
+          "click",
+          720,
+          273
+        ],
+        [
+          "click",
+          240,
+          273
+        ],
+        [
+          "click",
+          240,
+          273
+        ],
+        [
+          "check",
+          "touch",
+          {
+            "phase": "won",
+            "score": 3
+          }
+        ]
+      ]
+    },
+    {
+      "id": "reef-input",
+      "brief": "在原来点左右两边喂鱼之外，增加按键盘左方向键喂红鱼一次、右方向键喂黄鱼一次。保留原来的顺序、得分和胜负规则。",
+      "base_sha256": "aa1c9d1610f21c924e5d3f9918ca8a6e86fa355ed417ce3a21df6c8d418b7cd2",
+      "plan": {
+        "title": "珊瑚礁",
+        "original_goal": "海底开饭了。让两条小鱼都吃到刚刚好的分量。",
+        "original_controls": "点左边喂红鱼一次，点右边喂黄鱼两次，顺序不限。多喂一口就要重来。",
+        "change": "在原来点左右两边喂鱼之外，增加按键盘左方向键喂红鱼一次、右方向键喂黄鱼一次。保留原来的顺序、得分和胜负规则。",
+        "preserve": "Except for this edit, retain existing layout, interactions, scoring, art and all rules."
+      },
+      "positive_sha256": "6f4efff9d2c4d7f14aa430ab77e0c21d49bc121a5949def69385faacd6880499",
+      "desktop": [
+        [
+          "check",
+          "start",
+          {
+            "phase": "ready",
+            "score": 0
+          }
+        ],
+        [
+          "click",
+          240,
+          273
+        ],
+        [
+          "click",
+          240,
+          273
+        ],
+        [
+          "check",
+          "loss",
+          {
+            "phase": "lost",
+            "score": 1
+          }
+        ],
+        [
+          "press",
+          "KeyR"
+        ],
+        [
+          "check",
+          "reset",
+          {
+            "phase": "ready",
+            "score": 0
+          }
+        ],
+        [
+          "click",
+          720,
+          273
+        ],
+        [
+          "click",
+          720,
+          273
+        ],
+        [
+          "click",
+          720,
+          273
+        ],
+        [
+          "check",
+          "over",
+          {
+            "phase": "lost",
+            "score": 2
+          }
+        ],
+        [
+          "press",
+          "KeyR"
+        ],
+        [
+          "click",
+          240,
+          273
+        ],
+        [
+          "click",
+          720,
+          273
+        ],
+        [
+          "check",
+          "before",
+          {
+            "phase": "playing",
+            "score": 2
+          }
+        ],
+        [
+          "click",
+          720,
+          273
+        ],
+        [
+          "check",
+          "win",
+          {
+            "phase": "won",
+            "score": 3
+          }
+        ],
+        [
+          "press",
+          "KeyR"
+        ],
+        [
+          "press",
+          "ArrowRight"
+        ],
+        [
+          "press",
+          "ArrowRight"
+        ],
+        [
+          "press",
+          "ArrowLeft"
+        ],
+        [
+          "check",
+          "keys",
+          {
+            "phase": "won",
+            "score": 3
+          }
+        ],
+        [
+          "press",
+          "KeyR"
+        ],
+        [
+          "press",
+          "ArrowLeft"
+        ],
+        [
+          "press",
+          "ArrowLeft"
+        ],
+        [
+          "check",
+          "badkeys",
+          {
+            "phase": "lost",
+            "score": 1
+          }
+        ]
+      ],
+      "touch": [
+        [
+          "click",
+          720,
+          273
+        ],
+        [
+          "click",
+          720,
+          273
+        ],
+        [
+          "click",
+          240,
+          273
+        ],
+        [
+          "check",
+          "touch",
+          {
+            "phase": "won",
+            "score": 3
+          }
+        ]
+      ]
+    },
+    {
+      "id": "kite-color",
+      "brief": "只把风筝纸面渐变的中间色 #e44a3e 改成蓝色 #2778EF，其他颜色、尾巴、布局、玩法不变。",
+      "base_sha256": "70365bb2651aa89f98fff438287571f741d5b989e74f4b131500abc99a15c8bc",
+      "plan": {
+        "title": "放风筝",
+        "original_goal": "借一阵春风，把红风筝送上天。",
+        "original_controls": "按住画面向上滑一段距离，再松手。向下滑会让风筝落地。",
+        "change": "只把风筝纸面渐变的中间色 #e44a3e 改成蓝色 #2778EF，其他颜色、尾巴、布局、玩法不变。",
+        "preserve": "Except for this edit, retain existing layout, interactions, scoring, art and all rules."
+      },
+      "positive_sha256": "9b1c4ad820afa1e5cadf1e930e06cc285bdc7cb473cf885139584def72529fff",
+      "desktop": [
+        [
+          "check",
+          "start",
+          {
+            "phase": "ready",
+            "score": 0
+          }
+        ],
+        [
+          "swipe",
+          480,
+          270,
+          480,
+          370,
+          6
+        ],
+        [
+          "check",
+          "downlimit",
+          {
+            "phase": "playing",
+            "score": 0
+          }
+        ],
+        [
+          "swipe",
+          480,
+          270,
+          480,
+          371,
+          6
+        ],
+        [
+          "check",
+          "loss",
+          {
+            "phase": "lost",
+            "score": 0
+          }
+        ],
+        [
+          "press",
+          "KeyR"
+        ],
+        [
+          "check",
+          "reset",
+          {
+            "phase": "ready",
+            "score": 0
+          }
+        ],
+        [
+          "swipe",
+          480,
+          270,
+          480,
+          170,
+          6
+        ],
+        [
+          "check",
+          "uplimit",
+          {
+            "phase": "playing",
+            "score": 0
+          }
+        ],
+        [
+          "swipe",
+          480,
+          270,
+          480,
+          169,
+          6
+        ],
+        [
+          "check",
+          "win",
+          {
+            "phase": "won",
+            "score": 1
+          }
+        ]
+      ],
+      "touch": [
+        [
+          "swipe",
+          480,
+          270,
+          480,
+          135,
+          6
+        ],
+        [
+          "check",
+          "touch",
+          {
+            "phase": "won",
+            "score": 1
+          }
+        ]
+      ]
+    },
+    {
+      "id": "kite-difficulty",
+      "brief": "上滑放飞的距离改为严格超过 60 像素。下滑超过 100 像素仍坠落。同步修改提示和拖动中的判断，保留计分。",
+      "base_sha256": "70365bb2651aa89f98fff438287571f741d5b989e74f4b131500abc99a15c8bc",
+      "plan": {
+        "title": "放风筝",
+        "original_goal": "借一阵春风，把红风筝送上天。",
+        "original_controls": "按住画面向上滑一段距离，再松手。向下滑会让风筝落地。",
+        "change": "上滑放飞的距离改为严格超过 60 像素。下滑超过 100 像素仍坠落。同步修改提示和拖动中的判断，保留计分。",
+        "preserve": "Except for this edit, retain existing layout, interactions, scoring, art and all rules."
+      },
+      "positive_sha256": "7344ddb77e0197ca18a3c239af79ab6f40ee42d4437a49c5ba3b0ba03ea870c6",
+      "desktop": [
+        [
+          "check",
+          "start",
+          {
+            "phase": "ready",
+            "score": 0
+          }
+        ],
+        [
+          "swipe",
+          480,
+          270,
+          480,
+          370,
+          6
+        ],
+        [
+          "check",
+          "downlimit",
+          {
+            "phase": "playing",
+            "score": 0
+          }
+        ],
+        [
+          "swipe",
+          480,
+          270,
+          480,
+          371,
+          6
+        ],
+        [
+          "check",
+          "loss",
+          {
+            "phase": "lost",
+            "score": 0
+          }
+        ],
+        [
+          "press",
+          "KeyR"
+        ],
+        [
+          "check",
+          "reset",
+          {
+            "phase": "ready",
+            "score": 0
+          }
+        ],
+        [
+          "swipe",
+          480,
+          270,
+          480,
+          210,
+          6
+        ],
+        [
+          "check",
+          "uplimit",
+          {
+            "phase": "playing",
+            "score": 0
+          }
+        ],
+        [
+          "swipe",
+          480,
+          270,
+          480,
+          209,
+          6
+        ],
+        [
+          "check",
+          "win",
+          {
+            "phase": "won",
+            "score": 1
+          }
+        ]
+      ],
+      "touch": [
+        [
+          "swipe",
+          480,
+          270,
+          480,
+          188,
+          6
+        ],
+        [
+          "check",
+          "touch",
+          {
+            "phase": "won",
+            "score": 1
+          }
+        ]
+      ]
+    },
+    {
+      "id": "kite-rule",
+      "brief": "只把风筝放飞成功的得分从 1 改为 3，结算文字同步，失败仍然 0 分。保留原来的滑动距离。",
+      "base_sha256": "70365bb2651aa89f98fff438287571f741d5b989e74f4b131500abc99a15c8bc",
+      "plan": {
+        "title": "放风筝",
+        "original_goal": "借一阵春风，把红风筝送上天。",
+        "original_controls": "按住画面向上滑一段距离，再松手。向下滑会让风筝落地。",
+        "change": "只把风筝放飞成功的得分从 1 改为 3，结算文字同步，失败仍然 0 分。保留原来的滑动距离。",
+        "preserve": "Except for this edit, retain existing layout, interactions, scoring, art and all rules."
+      },
+      "positive_sha256": "fffbe4385ef7d624da89a998ec5414932b90f52951324bbcee25c1fba12b7c8d",
+      "desktop": [
+        [
+          "check",
+          "start",
+          {
+            "phase": "ready",
+            "score": 0
+          }
+        ],
+        [
+          "swipe",
+          480,
+          270,
+          480,
+          370,
+          6
+        ],
+        [
+          "check",
+          "downlimit",
+          {
+            "phase": "playing",
+            "score": 0
+          }
+        ],
+        [
+          "swipe",
+          480,
+          270,
+          480,
+          371,
+          6
+        ],
+        [
+          "check",
+          "loss",
+          {
+            "phase": "lost",
+            "score": 0
+          }
+        ],
+        [
+          "press",
+          "KeyR"
+        ],
+        [
+          "check",
+          "reset",
+          {
+            "phase": "ready",
+            "score": 0
+          }
+        ],
+        [
+          "swipe",
+          480,
+          270,
+          480,
+          170,
+          6
+        ],
+        [
+          "check",
+          "uplimit",
+          {
+            "phase": "playing",
+            "score": 0
+          }
+        ],
+        [
+          "swipe",
+          480,
+          270,
+          480,
+          169,
+          6
+        ],
+        [
+          "check",
+          "win",
+          {
+            "phase": "won",
+            "score": 3
+          }
+        ]
+      ],
+      "touch": [
+        [
+          "swipe",
+          480,
+          270,
+          480,
+          135,
+          6
+        ],
+        [
+          "check",
+          "touch",
+          {
+            "phase": "won",
+            "score": 3
+          }
+        ]
+      ]
+    },
+    {
+      "id": "kite-input",
+      "brief": "保留原来的上下滑动。额外支持按一次键盘上方向键直接放飞成功得 1 分，按一次下方向键直接坠落得 0 分。",
+      "base_sha256": "70365bb2651aa89f98fff438287571f741d5b989e74f4b131500abc99a15c8bc",
+      "plan": {
+        "title": "放风筝",
+        "original_goal": "借一阵春风，把红风筝送上天。",
+        "original_controls": "按住画面向上滑一段距离，再松手。向下滑会让风筝落地。",
+        "change": "保留原来的上下滑动。额外支持按一次键盘上方向键直接放飞成功得 1 分，按一次下方向键直接坠落得 0 分。",
+        "preserve": "Except for this edit, retain existing layout, interactions, scoring, art and all rules."
+      },
+      "positive_sha256": "5495410638280842b0d79862d9f4e40517f018de716b0c13f14db75da81674b8",
+      "desktop": [
+        [
+          "check",
+          "start",
+          {
+            "phase": "ready",
+            "score": 0
+          }
+        ],
+        [
+          "swipe",
+          480,
+          270,
+          480,
+          370,
+          6
+        ],
+        [
+          "check",
+          "downlimit",
+          {
+            "phase": "playing",
+            "score": 0
+          }
+        ],
+        [
+          "swipe",
+          480,
+          270,
+          480,
+          371,
+          6
+        ],
+        [
+          "check",
+          "loss",
+          {
+            "phase": "lost",
+            "score": 0
+          }
+        ],
+        [
+          "press",
+          "KeyR"
+        ],
+        [
+          "check",
+          "reset",
+          {
+            "phase": "ready",
+            "score": 0
+          }
+        ],
+        [
+          "swipe",
+          480,
+          270,
+          480,
+          170,
+          6
+        ],
+        [
+          "check",
+          "uplimit",
+          {
+            "phase": "playing",
+            "score": 0
+          }
+        ],
+        [
+          "swipe",
+          480,
+          270,
+          480,
+          169,
+          6
+        ],
+        [
+          "check",
+          "win",
+          {
+            "phase": "won",
+            "score": 1
+          }
+        ],
+        [
+          "press",
+          "KeyR"
+        ],
+        [
+          "press",
+          "ArrowUp"
+        ],
+        [
+          "check",
+          "keys",
+          {
+            "phase": "won",
+            "score": 1
+          }
+        ],
+        [
+          "press",
+          "KeyR"
+        ],
+        [
+          "press",
+          "ArrowDown"
+        ],
+        [
+          "check",
+          "badkeys",
+          {
+            "phase": "lost",
+            "score": 0
+          }
+        ]
+      ],
+      "touch": [
+        [
+          "swipe",
+          480,
+          270,
+          480,
+          135,
+          6
+        ],
+        [
+          "check",
+          "touch",
+          {
+            "phase": "won",
+            "score": 1
+          }
+        ]
+      ]
+    }
+  ]
+}

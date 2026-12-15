@@ -10,11 +10,25 @@ const allowed: Record<string, string> = {
   "admin/overview": "GET",
   "assets": "POST",
   "reports": "POST",
+  "play/events": "POST",
+  "audience": "POST",
+  "admin/feature": "POST",
+  "shares/manage": "POST",
+  "shares/resolve": "POST",
   "admin/desk": "GET",
   "admin/inspect": "POST",
   "admin/candidate": "POST",
   "admin/actions": "POST",
   "admin/retry": "POST",
+  "admin/role": "POST",
+  "admin/reviews": "GET",
+  "quota": "GET",
+  "admin/budget": "GET",
+  "admin/statement": "POST",
+  "admin/limits": "POST",
+  "admin/policy": "POST",
+  "profile": "PUT",
+  "inbox": "GET",
 };
 
 const noStore = {"Cache-Control": "private, no-store"};
@@ -24,8 +38,12 @@ function error(status: number, detail: string) {
 
 async function proxy(request: Request, {params}: {params: Promise<{path: string[]}>}) {
   const path = (await params).path.join("/");
-  const jobs = (request.method === "GET" && /^jobs(?:\/[a-f0-9-]{36})?$/.test(path))
-    || (request.method === "POST" && /^jobs(?:\/[a-f0-9-]{36}\/(?:preview|publish|cancel))?$/.test(path));
+  const jobs = (request.method === "GET" && /^jobs(?:\/[a-f0-9-]{36}(?:\/cover)?)?$/.test(path))
+    || (request.method === "POST" && (
+      /^jobs(?:\/[a-f0-9-]{36}\/(?:preview|publish|review|cancel))?$/.test(path) ||
+      /^reviews\/[a-f0-9-]{36}\/withdraw$/.test(path) ||
+      /^inbox\/[a-f0-9-]{36}\/read$/.test(path) ||
+      /^admin\/reviews\/[a-f0-9-]{36}\/(?:preview|decision)$/.test(path)));
   if (!jobs && allowed[path] !== request.method) return error(404, "接口不存在。");
 
   const headers = new Headers();
@@ -53,7 +71,8 @@ async function proxy(request: Request, {params}: {params: Promise<{path: string[
       signal: AbortSignal.timeout(10000),
     });
     const output = new Headers(noStore);
-    output.set("Content-Type", "application/json");
+    output.set("Content-Type", response.ok&&path.endsWith("/cover")?"image/webp":"application/json");
+    output.set("X-Content-Type-Options","nosniff");
     const cookieHeader = response.headers.get("set-cookie");
     if (cookieHeader) output.set("Set-Cookie", cookieHeader);
     return new Response(response.status === 204 ? null : response.body,

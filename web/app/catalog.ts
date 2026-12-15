@@ -1,5 +1,8 @@
 export type Game = {
   id: string;
+  site_origin?: string;
+  access?: string;
+  featured_rank: number|null;
   title: string;
   author: string;
   tags: string[];

@@ -1,0 +1,38 @@
+.creditWrap{display:grid;gap:6px;min-width:0}
+.creditLine,.creditWarning{display:flex;align-items:center;flex-wrap:wrap;gap:4px 13px;font-size:12px;color:var(--muted);text-align:left}
+.creditLine span:first-child,.creditLine b,.creditLine .cyan{color:var(--aqua)}
+.creditLine button,.creditWarning button{font-size:12px;min-height:28px;padding:0;color:var(--aqua)}
+.composer>.creditWrap{margin:6px 2px 12px}
+.creditStamp{display:block;margin:5px 0 9px}
+.creditWarning,.budgetAlert{color:#ffbd82}
+.access.creditSheet{width:min(540px,calc(100vw - 28px));text-align:left}
+.creditSheet h2,.budget h3,.creditEntries h3{font-size:18px;letter-spacing:0;line-height:1.5;margin:0}
+.creditSheet .accessBody>p{margin:6px 0 12px;font-size:13px}
+.creditEntries{font-size:14px;min-width:0;line-height:1.6;text-align:left}
+.creditEntries h3{font-size:15px;margin-top:20px}
+.creditTally{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:13px 4px;border-radius:14px;background:#091325;margin:8px 0 13px;text-align:center}
+.creditTally strong,.creditRow small,.budgetFacts b{display:block}
+.creditTally strong{font-size:17px;line-height:1.7}
+.creditTally>div:last-child strong{color:var(--aqua)}
+.creditRow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 16px;padding:12px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.creditRow a{color:var(--fg);font-size:14px;word-break:break-word}
+.creditRow>div:last-child{text-align:right}
+.creditRow small{font-size:12px}
+.budget .switchVersion{margin-bottom:18px;width:fit-content}
+.budgetCols,.budgetPair,.budgetFacts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.budgetPair{gap:12px}
+.budget .deskPanel.budgetForm,.budget .deskPanel.budgetInfo{padding:clamp(16px,2vw,28px);overflow-wrap:anywhere}
+.budget .budgetForm,.budgetInfo{gap:16px}
+.budgetForm .field{min-width:0}
+.budgetForm input[type=checkbox]{width:17px;height:17px;accent-color:var(--aqua)}
+.budgetForm .row{font-size:14px}
+.budgetFacts{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;background:#071022;border-radius:14px;padding:14px}
+.budgetFacts b{font-size:18px}
+.budgetAmount{font-size:38px;font-weight:750;line-height:1.1}
+.budgetTrack{height:7px;border-radius:8px;background:#213451;overflow:hidden}
+.budgetTrack i{display:block;height:100%;background:var(--accent)}
+.budgetTrack.warning i{background:#ffa963}
+.roleGuard summary{cursor:pointer;color:var(--aqua);padding:6px 0}
+.roleGuard p{margin-top:10px;font-size:14px;color:var(--muted)}
+@media(max-width:900px){.budgetCols{grid-template-columns:1fr}.deskTabs .tabs{flex-wrap:wrap;overflow:visible}.deskTabs .tabs button{padding:0 9px}.deskTabs{align-items:flex-start}}
+@media(max-width:540px){.creditTally small{font-size:11px}.creditTally strong{font-size:13px}.budgetFacts{grid-template-columns:repeat(2,1fr)}.budget .deskRows{max-height:220px}.budget .switchVersion{width:100%}.budget .switchVersion button{padding:7px 6px;font-size:12px;flex:1;min-width:0}.creditSheet .accessBody{padding:18px}.budgetPair .entry{padding:9px;font-size:14px}}

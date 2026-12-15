@@ -126,7 +126,7 @@ def register(payload: Registration, request: Request, response: Response):
         user = db.execute(f"""
             INSERT INTO users(email, password_hash, display_name) VALUES (%s, %s, %s)
             ON CONFLICT (email) DO NOTHING RETURNING {PUBLIC_USER}
-        """, (address, encoded, address.split("@")[0][:24])).fetchone()
+        """, (address, encoded, "玩家" + secrets.token_hex(3))).fetchone()
         if not user:
             raise HTTPException(409, "该邮箱已注册，请切换到登录。")
         return start_session(db, user, request, response)

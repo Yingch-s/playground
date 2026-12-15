@@ -4,12 +4,13 @@ import io
 import secrets
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from PIL import Image, ImageOps
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
+from quota import check_admission
 from policy import flagged
 from auth import protect_mutations, require_user, session_hash
 from services import cancel_active, BUCKET, CONTENT_ORIGIN, EDIT_ERRORS, connect, digest, read_object, store
@@ -91,7 +92,7 @@ def submit(data: Submission, user=Depends(require_user)):
         return enqueue(db,user["id"],data)
 
 
-def enqueue(db,owner,data):
+def enqueue(db,owner,data,*,sponsored=False):
     db.execute("SELECT id FROM users WHERE id=%s FOR UPDATE", (owner,))
     if data.retry_of:
         original = db.execute("""SELECT * FROM generation_jobs WHERE id=%s AND owner_id=%s
@@ -124,12 +125,23 @@ def enqueue(db,owner,data):
     if db.execute("SELECT id FROM generation_jobs WHERE owner_id=%s AND status IN ('pending','running')",
                   (owner,)).fetchone():
         raise HTTPException(409,"还有一个任务正在生成，请在作品中查看。")
+    # Completed drafts are already charged to the daily allocation. Limit repeated
+    # failures and cancellations separately so a larger allocation remains usable.
     if db.execute("""SELECT count(*) AS n FROM generation_jobs WHERE owner_id=%s
+                   AND status IN ('failed','cancelled')
                    AND created_at>now()-interval '1 hour'""",(owner,)).fetchone()["n"]>=10:
-        raise HTTPException(429,"每个账号每小时最多发起 10 次生成，含重试。")
-    return db.execute("""INSERT INTO generation_jobs(owner_id,request_id,prompt,asset_id,retry_of,base_job_id,is_edit)
-        VALUES (%s,%s,%s,%s,%s,%s,%s) RETURNING id""",
-        (owner,data.request_id,data.prompt,data.asset_id,data.retry_of,data.base_job_id,data.is_edit)).fetchone()
+        raise HTTPException(429,"过去一小时已有 10 次失败或取消，请稍后重试。")
+    upload_only=bool(data.retry_of and original["error_code"]=="upload_failed"
+                     and original["evidence"]
+                     and {"bundle","revision","cover","manifest"}<=original["evidence"].keys())
+    mode="upload" if upload_only else "support" if sponsored else "standard"
+    check_admission(db,owner,mode)
+    result=db.execute("""INSERT INTO generation_jobs(owner_id,request_id,prompt,asset_id,retry_of,base_job_id,is_edit,billing_mode)
+        VALUES (%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id""",
+        (owner,data.request_id,data.prompt,data.asset_id,data.retry_of,data.base_job_id,data.is_edit,mode)).fetchone()
+    db.execute("""INSERT INTO task_credits(job_id,owner_id,state) VALUES (%s,%s,%s)""",
+               (result["id"],owner,"held" if mode=="standard" else "exempt"))
+    return result
 
 
 @router.post("/jobs/{job_id}/cancel")
@@ -149,10 +161,22 @@ def cancel(job_id: UUID, user=Depends(require_user)):
 SUMMARY="""
     SELECT j.id,j.prompt,j.status,j.created_at,j.step,j.game_id,j.duration,j.tokens,j.version_id,
            j.base_job_id,j.is_edit,j.retry_of,j.completed_at,j.queue_position,v.metadata->>'title' AS title,
+           coalesce(j.game_id,b.game_id) AS work_id,g.visibility,g.title AS live_title,
+           (SELECT l.id FROM share_links l WHERE l.game_id=j.game_id AND g.published_version_id=j.version_id) AS link_id,
+           g.published_version_id AS live_version,v.released_at,j.error_code,
+           coalesce((SELECT count(*) FROM play_sessions p WHERE p.game_id=j.game_id
+             AND p.version_id=j.version_id AND p.feedback IS NOT NULL),0) AS feedback_count,
+           credit.state AS credit_state,credit.day AS credit_day,
+           coalesce(j.error_code='upload_failed' AND j.evidence ?& array['bundle','revision','cover','manifest'],false) AS retry_upload,
+           (SELECT jsonb_build_object('id',r.id,'status',r.status,'created_at',r.created_at,
+            'decided_at',r.decided_at,'reason',r.reason,'snapshot',r.snapshot,'legacy',r.legacy)
+            FROM publication_requests r WHERE r.game_id=j.game_id AND r.version_id=j.version_id
+            ORDER BY r.created_at DESC LIMIT 1) AS review,
+           (SELECT r.job_id FROM publication_requests r WHERE r.game_id=j.game_id AND r.status='pending') AS pending_job,
            CASE WHEN v.quarantined THEN 'quarantined' WHEN g.status='withdrawn' THEN 'withdrawn'
            WHEN g.published_version_id=j.version_id THEN 'published' WHEN v.released_at IS NOT NULL
            THEN 'history' WHEN v.id IS NOT NULL THEN 'draft' END AS publication
-    FROM job_activity j LEFT JOIN games g ON g.id=j.game_id
+    FROM job_activity j LEFT JOIN task_credits credit ON credit.job_id=j.id LEFT JOIN generation_jobs b ON b.id=j.base_job_id AND b.owner_id=j.owner_id LEFT JOIN games g ON g.id=j.game_id
     LEFT JOIN game_versions v ON (v.game_id,v.id)=(j.game_id,j.version_id)
 """
 
@@ -160,8 +184,31 @@ SUMMARY="""
 @router.get("/jobs")
 def library(user=Depends(require_user)):
     with connect() as db:
-        return db.execute(SUMMARY+" WHERE j.owner_id=%s ORDER BY j.created_at DESC LIMIT 50",
+        return db.execute(SUMMARY+" WHERE j.owner_id=%s ORDER BY j.created_at DESC,j.id DESC",
                           (user["id"],)).fetchall()
+
+
+@router.get("/jobs/{job_id}/cover")
+def private_cover(job_id:UUID,user=Depends(require_user)):
+    with connect() as db:
+        v=db.execute("""SELECT v.prefix,v.files->'cover.png' AS cover
+                   FROM generation_jobs j JOIN game_versions v ON (v.game_id,v.id)=(j.game_id,j.version_id)
+                   JOIN games g ON g.id=j.game_id AND g.owner_id=j.owner_id
+                   WHERE j.id=%s AND j.owner_id=%s AND j.status='succeeded'
+                     AND g.status<>'withdrawn' AND NOT v.quarantined""",(job_id,user["id"])).fetchone()
+    if not v or not v["cover"]:
+        raise HTTPException(404,"封面不可用。")
+    try:
+        body=read_object(store(),v["prefix"]+"cover.png",v["cover"])
+        with Image.open(io.BytesIO(body)) as im:
+            if im.width*im.height>4000000:
+                raise ValueError
+            im.thumbnail((420,236))
+            output=io.BytesIO()
+            im.convert("RGB").save(output,"WEBP",quality=80)
+    except Exception:
+        raise HTTPException(502,"暂时无法读取封面。") from None
+    return Response(output.getvalue(),media_type="image/webp",headers={"X-Content-Type-Options":"nosniff"})
 
 
 @router.get("/jobs/{job_id}")
@@ -172,7 +219,9 @@ def job(job_id: UUID,user=Depends(require_user)):
             raise HTTPException(404,"任务不存在。")
         item.update(db.execute("""SELECT j.started_at,j.events,j.asset_id,j.error,j.error_code,j.evidence->'visual' AS visual,
             v.metadata->>'description' AS description,v.metadata->>'controls' AS controls,
-            v.metadata->'tags'->>0 AS tag,v.prefix,g.published_version_id,g.revision
+            v.metadata->'tags'->>0 AS tag,v.prefix,g.published_version_id,g.revision,
+            (SELECT display_name FROM users WHERE id=j.owner_id) AS nickname,
+            (SELECT EXISTS(SELECT 1 FROM users WHERE role='maintainer' AND id<>j.owner_id)) AS can_submit
             FROM generation_jobs j LEFT JOIN games g ON g.id=j.game_id
             LEFT JOIN game_versions v ON (j.game_id,j.version_id)=(v.game_id,v.id)
             WHERE j.id=%s AND j.owner_id=%s""",(job_id,user["id"])).fetchone())
@@ -232,27 +281,5 @@ class Publication(BaseModel):
 @router.post("/jobs/{job_id}/publish")
 def publish(job_id:UUID, data:Publication, request:Request, user=Depends(require_user)):
     with connect() as db:
-        row=verified(db,job_id,user["id"])
-        if row["version_id"] != data.version:
-            raise HTTPException(409,"版本已变化，请重新试玩。")
-        check_text(data.title,data.description,data.tag)
-        if row["published_version_id"]!=data.version:
-            if data.revision!=row["revision"]:
-                raise HTTPException(409,"公开版本已变更，请刷新后再确认发布。")
-            if not db.execute("""SELECT 1 FROM preview_grants WHERE session_hash=%s AND game_id=%s
-                AND version_id=%s AND expires_at>now() AND revision=%s""",
-                (session_hash(request),row["game_id"],data.version,data.revision)).fetchone():
-                raise HTTPException(409,"请先刷新并试玩当前版本。")
-            try:
-                objects=store()
-                for name, spec in row["files"].items():
-                    read_object(objects,row["prefix"]+name,spec)
-            except Exception:
-                raise HTTPException(503,"版本文件缺失或损坏，发布未完成。") from None
-            metadata={**row["metadata"],"title":data.title,"description":data.description,"tags":[data.tag]}
-            db.execute("""UPDATE game_versions SET metadata=%s,released_at=now()
-                        WHERE game_id=%s AND id=%s""",(Jsonb(metadata),row["game_id"],data.version))
-            db.execute("""UPDATE games SET title=%s,description=%s,tags=%s,controls=%s,status='published',
-                published_at=now(),published_version_id=%s,revision=revision+1 WHERE id=%s""",
-                (data.title,data.description,[data.tag],metadata["controls"],data.version,row["game_id"]))
-    return {"game_id":row["game_id"],"version":row["version_id"]}
+        verified(db,job_id,user["id"])
+        raise HTTPException(409,"发布流程已更新，请刷新页面后提交审核。")

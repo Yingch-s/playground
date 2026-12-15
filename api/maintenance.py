@@ -9,6 +9,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from auth import protect_mutations, require_maintainer, require_user
 from creation import Submission, check_text, enqueue
+from roles import actor_lock, change_role
+from sharing import grant_hash
 from services import EDIT_ERRORS, connect, read_object, store
 
 router = APIRouter(prefix="/api", dependencies=[Depends(protect_mutations)])
@@ -24,8 +26,12 @@ class Report(Target):
     reason: str = Field(min_length=2,max_length=240,pattern=r"^[^\x00]*$")
 
 
+class VisitorReport(Report):
+    access: str | None = Field(default=None,pattern=r"^[A-Za-z0-9_-]{43}$")
+
+
 class Decision(Report):
-    action: Literal["quarantine","release","withdraw","restore","metadata","keep"]
+    action: Literal["quarantine","release","withdraw","restore","redraft","metadata","keep"]
     revision: int = Field(ge=0)
     report_id: UUID | None = None
     title: str | None = Field(default=None,min_length=1,max_length=40,pattern=r"^[^\x00]*$")
@@ -39,6 +45,19 @@ class Retry(BaseModel):
     reason: str = Field(min_length=2,max_length=240,pattern=r"^[^\x00]*$")
 
 
+class RoleChange(BaseModel):
+    model_config = ConfigDict(extra="forbid",str_strip_whitespace=True)
+    target: UUID
+    role: Literal["creator","maintainer"]
+    reason: str = Field(min_length=2,max_length=160,pattern=r"^[^\x00]*$")
+
+
+@router.post("/admin/role")
+def set_role(data:RoleChange, user=Depends(require_maintainer)):
+    with connect() as db:
+        return change_role(db,data.target,data.role,data.reason,user["id"])
+
+
 def conflict():
     raise HTTPException(409,"状态已变更或操作不适用，请刷新维护台。")
 
@@ -49,11 +68,13 @@ def audit(db,user,action,reason,*,game=None,version=None,job=None,new=None,repor
 
 
 @router.post("/reports",status_code=201)
-def report(data:Report,user=Depends(require_user)):
+def report(data:VisitorReport,user=Depends(require_user)):
     with connect() as db:
         db.execute("SELECT id FROM users WHERE id=%s FOR UPDATE",(user["id"],))
-        if not db.execute("""SELECT id FROM games WHERE id=%s AND published_version_id=%s
-                           AND status='published' FOR SHARE""",(data.game_id,data.version)).fetchone():
+        if not db.execute("""SELECT id FROM games g WHERE id=%s AND published_version_id=%s
+                           AND status='published' AND (visibility='public' OR EXISTS(SELECT 1 FROM active_link_visits t
+                             WHERE t.id=g.id AND t.version=g.published_version_id AND t.grant_hash=%s))
+                           FOR SHARE""",(data.game_id,data.version,grant_hash(data.access or ""))).fetchone():
             raise HTTPException(404,"当前版本已不可见。")
         if db.execute("""SELECT count(*) AS n FROM reports WHERE reporter=%s
                        AND created_at>now()-interval '1 hour'""",(user["id"],)).fetchone()["n"]>=10:
@@ -76,6 +97,7 @@ def desk(user=Depends(require_maintainer)):
                  round(avg(duration) FILTER(WHERE status='succeeded')) AS seconds,
                  sum(tokens) AS tokens,(SELECT count(*) FROM published_games) AS published,
                  (SELECT count(*) FROM reports WHERE resolved_at IS NULL) AS open,
+                 (SELECT count(*) FROM publication_requests WHERE status='pending') AS awaiting,
                  (SELECT count(*) FROM game_versions WHERE quarantined) AS isolated
                  FROM job_activity""").fetchone()
         jobs=db.execute("""SELECT j.id,j.status,j.step,j.duration,j.created_at,j.completed_at,j.tokens,
@@ -88,8 +110,11 @@ def desk(user=Depends(require_maintainer)):
                 WITH ORDINALITY t(e,n)) AS events
                 FROM job_activity j LEFT JOIN game_versions v ON v.game_id=j.game_id AND v.id=j.version_id
                 ORDER BY j.created_at DESC LIMIT 200""").fetchall()
+        featured=db.execute("""SELECT id,title,featured_rank FROM published_games WHERE featured_rank IS NOT NULL
+                     ORDER BY featured_rank""").fetchall()
         versions=db.execute("""SELECT v.game_id,v.id AS version,v.created_at,v.prefix,v.quarantined,
-                 g.revision,g.status,g.published_version_id,coalesce(v.metadata->>'title',g.title) AS title,
+                 g.revision+g.moderation_changes AS revision,g.status,g.visibility,g.featured_rank,g.owner_id IS NOT NULL AS owned,
+                 g.published_version_id,coalesce(v.metadata->>'title',g.title) AS title,
                  coalesce(v.metadata->>'description',g.description) AS description,g.author,
                  coalesce(v.metadata->'tags'->>0,g.tags[1]) AS tag,v.released_at,
                  (SELECT count(*) FROM jsonb_object_keys(v.files)) AS objects
@@ -102,11 +127,11 @@ def desk(user=Depends(require_maintainer)):
                 job_id,new_job_id,report_id,created_at FROM maintenance_log ORDER BY id DESC LIMIT 200""").fetchall()
     for job in jobs:
         job["error"] = EDIT_ERRORS.get(job["error_code"], job["error"])
-    return dict(stats=stats,jobs=jobs,versions=versions,reports=reports,logs=logs)
+    return dict(stats=stats,jobs=jobs,versions=versions,reports=reports,logs=logs,featured=featured)
 
 
 def lookup(db,target,lock=False):
-    row=db.execute("""SELECT g.status,g.published_version_id,g.revision,v.quarantined,v.files,v.prefix,v.metadata
+    row=db.execute("""SELECT g.status,g.owner_id,g.published_version_id,g.revision+g.moderation_changes AS revision,v.quarantined,v.files,v.prefix,v.metadata
                    FROM games g JOIN game_versions v ON g.id=v.game_id WHERE g.id=%s AND v.id=%s"""
                    +(" FOR UPDATE OF g,v" if lock else ""),(target.game_id,target.version)).fetchone()
     if not row:
@@ -158,14 +183,22 @@ def inspect(data:Target,user=Depends(require_maintainer)):
 @router.post("/admin/retry",status_code=202)
 def retry(data:Retry,user=Depends(require_maintainer)):
     with connect() as db:
+        db.execute("SELECT pg_advisory_xact_lock(712405)")
+        actor_lock(db,user)
         job=db.execute("""SELECT owner_id,prompt,asset_id FROM generation_jobs
                         WHERE id=%s AND status='failed' FOR UPDATE""",(data.job_id,)).fetchone()
         if not job:
             raise HTTPException(404,"未找到失败任务。")
         if db.execute("SELECT 1 FROM generation_jobs WHERE retry_of=%s",(data.job_id,)).fetchone():
             raise HTTPException(409,"已有重试记录，请查看最新任务。")
+        if job["owner_id"]==user["id"]:
+            raise HTTPException(403,"个人任务请从工作室重试。")
+        if db.execute("""SELECT count(*) AS n FROM maintenance_log WHERE actor=%s AND action='retry'
+                   AND (created_at AT TIME ZONE 'Asia/Shanghai')::date=quota_day()""",
+                   (user["id"],)).fetchone()["n"]>=3:
+            raise HTTPException(429,"每位管理员每天最多代为重试 3 次。")
         result=enqueue(db,job["owner_id"],Submission(request_id=uuid4(),prompt=job["prompt"],
-                       asset_id=job["asset_id"],retry_of=data.job_id))
+                       asset_id=job["asset_id"],retry_of=data.job_id),sponsored=True)
         audit(db,user,"retry",data.reason,job=data.job_id,new=result["id"])
         return result
 
@@ -174,7 +207,19 @@ def retry(data:Retry,user=Depends(require_maintainer)):
 def decide(data:Decision,user=Depends(require_maintainer)):
     game,version,action=data.game_id,data.version,data.action
     with connect() as db:
+        actor_lock(db,user)
         row=lookup(db,data,True)
+        if row["owner_id"] is not None and action=="metadata":
+            raise HTTPException(409,"用户作品的公开资料需要由作者重新送审。")
+        if row["owner_id"] is not None and action=="restore":
+            if row["owner_id"]==user["id"] or not db.execute("""SELECT 1 FROM publication_requests r
+                 JOIN games g ON g.id=r.game_id JOIN game_versions v ON (v.game_id,v.id)=(g.id,r.version_id)
+                 WHERE r.game_id=%s AND r.version_id=%s AND r.status='approved' AND r.owner_id=g.owner_id
+                  AND r.manifest_sha=v.files->'manifest.json'->>'sha256'
+                  AND r.cover_sha=v.files->'cover.png'->>'sha256'
+                  AND r.snapshot=jsonb_build_object('title',g.title,'author',g.author,'description',g.description,
+                        'tag',g.tags[1],'controls',g.controls,'visibility',g.visibility)""",(game,version)).fetchone():
+                raise HTTPException(409,"只能由独立管理员恢复已审核且资料未变化的版本。")
         if row["revision"]!=data.revision:
             conflict()
         current=row["published_version_id"]==version
@@ -205,6 +250,14 @@ def decide(data:Decision,user=Depends(require_maintainer)):
                 conflict()
             db.execute("UPDATE games SET status=%s WHERE id=%s",("withdrawn" if withdraw else "published",game))
             db.execute("DELETE FROM preview_grants WHERE game_id=%s",(game,))
+        elif action=="redraft":
+            if not current or row["status"]!="withdrawn" or not row["owner_id"] or row["quarantined"]:
+                conflict()
+            if row["owner_id"]==user["id"]:
+                raise HTTPException(403,"请由另一位管理员处理自己的作品。")
+            db.execute("""UPDATE games SET status='draft',published_version_id=NULL,published_at=NULL,
+                        featured_rank=NULL WHERE id=%s""",(game,))
+            db.execute("DELETE FROM share_links WHERE game_id=%s",(game,))
         elif action=="metadata":
             if not (data.title and data.description and data.tag):
                 raise HTTPException(422,"请填写标题、简介与标签。")
@@ -216,7 +269,24 @@ def decide(data:Decision,user=Depends(require_maintainer)):
             if current or not row["published_version_id"]:
                 db.execute("UPDATE games SET title=%s,description=%s,tags=%s WHERE id=%s",
                            (data.title,data.description,meta["tags"],game))
-        if action!="keep":
+        # Isolating an unrelated draft must not abandon a pending review of the live version.
+        affects_game = current or action not in ("quarantine","release")
+        if action!="keep" and not affects_game:
+            db.execute("UPDATE games SET moderation_changes=moderation_changes+1 WHERE id=%s",(game,))
+            db.execute("""UPDATE publication_requests SET status='outdated',decided_at=now(),
+                       reason='本次送审版本已隔离，请联系管理员。'
+                       WHERE game_id=%s AND version_id=%s AND status='pending'""",(game,version))
+            db.execute("""DELETE FROM review_grants WHERE review_id IN
+                       (SELECT id FROM publication_requests WHERE game_id=%s AND version_id=%s)""",(game,version))
+        elif action!="keep":
+            db.execute("""UPDATE publication_requests SET status='outdated',decided_at=now(),
+                   reason='作品状态已变更，原审核单失效。请确认后重新提交。'
+                   WHERE game_id=%s AND status='pending'""",(game,))
+            db.execute("""DELETE FROM review_grants WHERE review_id IN
+                       (SELECT id FROM publication_requests WHERE game_id=%s)""",(game,))
+            if action=="withdraw" or (action=="quarantine" and current):
+                db.execute("DELETE FROM share_links WHERE game_id=%s",(game,))
+                db.execute("UPDATE games SET featured_rank=NULL WHERE id=%s",(game,))
             db.execute("UPDATE games SET revision=revision+1 WHERE id=%s",(game,))
         audit(db,user,action,data.reason,game=game,version=version,report=data.report_id)
         return {"ok":True}

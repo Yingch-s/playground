@@ -9,8 +9,10 @@
     return Math.abs(v-nearest)<0.0001 ? nearest : v;
   }
   const clock=window.__labClock;
-  let game, ctx, tex, frame=0, remainder=0, last, sent=false;
+  let game, ctx, tex, frame=0, remainder=0, last, sent=false, started=false;
   const reset = () => {
+    if(started)notify("replay");
+    started=false;
     game=createGame();
     remainder=0; last=null;
   };
@@ -22,6 +24,10 @@
       return;
     }
     game.event(e);
+    if(!started && e.type!=="move" && game.state().phase!=="ready"){
+      started=true;
+      notify("start");
+    }
   }
   function draw(){
     ctx.save();
@@ -77,7 +83,50 @@
   }
   window.addEventListener("error",()=>notify("error"));
   window.addEventListener("unhandledrejection",()=>notify("error"));
-  new Phaser.Game({type:Phaser.CANVAS,width:W,height:H,parent:"game",backgroundColor:"#070f22",
-    banner:false,audio:{noAudio:true},input:{keyboard:false,mouse:false,touch:false},
+  function engine(){
+    return new Promise((resolve,reject)=>{
+      const expected="6S3e8RG6QuktMWl5xzIxF1cJNojqGBBZHLeqKFjrp6c=";
+      let done=false;
+      const close=()=>{done=true;clearTimeout(timeout);removeEventListener("message",receive);};
+      function fallback(){
+        if(done)return;
+        close();
+        const el=document.createElement("script");
+        el.onload=()=>resolve();el.onerror=reject;
+        el.src="phaser.min.js";
+        document.head.append(el);
+      }
+      async function receive(e){
+        if(done||e.source!==parent||e.data?.channel!=="playground-engine-v1")return;
+        if(e.data.type==="loading"){
+          clearTimeout(timeout);
+          timeout=setTimeout(fallback,12000);
+          return;
+        }
+        const text=e.data.source;
+        if(typeof text!=="string"||text.length>1500000||!crypto.subtle)return fallback();
+        try{
+          const hash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(text));
+          if(btoa(String.fromCharCode(...new Uint8Array(hash)))!==expected)return fallback();
+          if(done)return;
+          const el=document.createElement("script");
+          el.textContent=text;
+          document.head.append(el);
+          if(!window.Phaser)return fallback();
+          close();resolve();
+        }catch{fallback();}
+      }
+      addEventListener("message",receive);
+      let timeout=setTimeout(fallback,180);
+      notify("engine");
+    });
+  }
+  async function boot(){
+    const art=document.getElementById("art");
+    await Promise.all([engine(),art?.decode()]);
+    new Phaser.Game({type:Phaser.CANVAS,width:W,height:H,parent:"game",backgroundColor:"#070f22",
+    autoFocus:false,banner:false,audio:{noAudio:true},input:{keyboard:false,mouse:false,touch:false},
     scene:{create:init,update}});
+  }
+  boot().catch(()=>notify("error"));
 })();

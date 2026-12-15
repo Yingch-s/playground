@@ -15,6 +15,9 @@ CREATE TABLE IF NOT EXISTS sessions (
 );
 CREATE INDEX IF NOT EXISTS sessions_user_idx ON sessions (user_id);
 CREATE INDEX IF NOT EXISTS sessions_expiry_idx ON sessions (expires_at);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS nickname_confirmed boolean NOT NULL DEFAULT false;
+UPDATE users SET display_name='玩家' || left(gen_random_uuid()::text,6)
+    WHERE NOT nickname_confirmed AND display_name=left(split_part(email,'@',1),24);
 
 CREATE TABLE IF NOT EXISTS auth_attempts (
     bucket bytea PRIMARY KEY,
@@ -74,16 +77,22 @@ ALTER TABLE game_versions ADD COLUMN IF NOT EXISTS quarantined boolean NOT NULL 
 ALTER TABLE game_versions ADD COLUMN IF NOT EXISTS metadata jsonb NOT NULL DEFAULT '{}';
 ALTER TABLE game_versions ADD COLUMN IF NOT EXISTS released_at timestamptz;
 ALTER TABLE games ADD COLUMN IF NOT EXISTS revision integer NOT NULL DEFAULT 0;
+-- Quarantining an unrelated private draft invalidates the desk, not the publication snapshot.
+ALTER TABLE games ADD COLUMN IF NOT EXISTS moderation_changes integer NOT NULL DEFAULT 0;
+ALTER TABLE games ADD COLUMN IF NOT EXISTS visibility text NOT NULL DEFAULT 'public'
+    CHECK (visibility IN ('public','link'));
+ALTER TABLE games ADD COLUMN IF NOT EXISTS featured_rank smallint CHECK (featured_rank BETWEEN 1 AND 3);
+CREATE UNIQUE INDEX IF NOT EXISTS one_featured_slot ON games(featured_rank) WHERE featured_rank IS NOT NULL;
 UPDATE game_versions v SET metadata=jsonb_build_object('title',g.title,'description',g.description,
     'controls',g.controls,'tags',g.tags), released_at=CASE WHEN g.published_version_id=v.id THEN g.published_at END
 FROM games g WHERE v.game_id=g.id AND v.metadata='{}';
 
 CREATE OR REPLACE VIEW published_games AS
 SELECT g.id, g.title, g.author, g.description, g.tags, g.controls, g.published_at,
-       v.id AS version, v.prefix, v.files
+       v.id AS version, v.prefix, v.files, g.featured_rank
 FROM games g JOIN game_versions v
   ON (g.id, g.published_version_id) = (v.game_id, v.id)
-WHERE g.status = 'published' AND NOT v.quarantined;
+WHERE g.status = 'published' AND NOT v.quarantined AND g.visibility='public';
 
 ALTER TABLE games ADD COLUMN IF NOT EXISTS owner_id uuid REFERENCES users(id);
 
@@ -137,6 +146,7 @@ CREATE TABLE IF NOT EXISTS preview_grants (
 ALTER TABLE generation_jobs ADD COLUMN IF NOT EXISTS base_job_id uuid REFERENCES generation_jobs(id);
 ALTER TABLE generation_jobs ADD COLUMN IF NOT EXISTS error_code text;
 ALTER TABLE preview_grants ADD COLUMN IF NOT EXISTS revision integer NOT NULL DEFAULT 0;
+ALTER TABLE preview_grants ADD COLUMN IF NOT EXISTS opened_at timestamptz;
 CREATE INDEX IF NOT EXISTS jobs_game_idx ON generation_jobs(game_id,created_at DESC);
 CREATE INDEX IF NOT EXISTS jobs_owner_recent ON generation_jobs(owner_id,created_at DESC);
 CREATE INDEX IF NOT EXISTS assets_owner_recent ON assets(owner_id,created_at DESC);
@@ -172,4 +182,214 @@ CREATE TABLE IF NOT EXISTS maintenance_log (
     actor uuid NOT NULL, action text NOT NULL, reason text NOT NULL,
     game_id text, version_id text, job_id uuid, new_job_id uuid, report_id uuid,
     created_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- Each decision refers to the exact public fields, game revision and immutable package reviewed.
+ALTER TABLE maintenance_log ADD COLUMN IF NOT EXISTS target_user_id uuid;
+CREATE TABLE IF NOT EXISTS publication_requests (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    owner_id uuid NOT NULL REFERENCES users(id),
+    request_id uuid NOT NULL,
+    job_id uuid NOT NULL REFERENCES generation_jobs(id),
+    game_id text NOT NULL,
+    version_id text NOT NULL,
+    revision integer NOT NULL,
+    manifest_sha text NOT NULL,
+    cover_sha text NOT NULL,
+    snapshot jsonb NOT NULL,
+    legacy boolean NOT NULL DEFAULT false,
+    status text NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected','cancelled','outdated')),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    decided_at timestamptz,
+    reviewer_id uuid REFERENCES users(id),
+    reason text NOT NULL DEFAULT '',
+    internal_note text NOT NULL DEFAULT '',
+    seen_at timestamptz,
+    UNIQUE(owner_id,request_id),
+    FOREIGN KEY(game_id,version_id) REFERENCES game_versions(game_id,id),
+    CHECK (reviewer_id IS NULL OR reviewer_id<>owner_id),
+    CHECK ((status='pending')=(decided_at IS NULL))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS pending_release ON publication_requests(game_id) WHERE status='pending';
+CREATE INDEX IF NOT EXISTS release_history ON publication_requests(game_id,version_id,created_at DESC);
+CREATE INDEX IF NOT EXISTS owner_inbox ON publication_requests(owner_id,decided_at DESC);
+CREATE TABLE IF NOT EXISTS review_grants (
+    grant_hash bytea PRIMARY KEY CHECK (octet_length(grant_hash)=32),
+    review_id uuid NOT NULL REFERENCES publication_requests(id) ON DELETE CASCADE,
+    session_hash bytea NOT NULL REFERENCES sessions(token_hash) ON DELETE CASCADE,
+    expires_at timestamptz NOT NULL,
+    opened_at timestamptz
+);
+CREATE INDEX IF NOT EXISTS review_tokens ON review_grants(review_id,session_hash);
+CREATE TABLE IF NOT EXISTS share_links (
+    game_id text PRIMARY KEY REFERENCES games(id),
+    link_hash bytea NOT NULL UNIQUE CHECK (octet_length(link_hash)=32),
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+-- The old creator workflow also copied the implicit email prefix into games.author.
+-- Scrub that legacy default once without rewriting independently approved public profiles.
+UPDATE games g SET author=u.display_name FROM users u
+ WHERE g.owner_id=u.id AND NOT u.nickname_confirmed
+   AND g.author=left(split_part(u.email,'@',1),24)
+   AND NOT EXISTS (SELECT 1 FROM publication_requests r WHERE r.game_id=g.id AND r.status='approved');
+-- Keep an existing live game available during migration. Flag it for an actual human review.
+INSERT INTO publication_requests(owner_id,request_id,job_id,game_id,version_id,revision,
+        manifest_sha,cover_sha,snapshot,legacy)
+SELECT g.owner_id,gen_random_uuid(),j.id,g.id,v.id,g.revision,
+    v.files->'manifest.json'->>'sha256',v.files->'cover.png'->>'sha256',
+    jsonb_build_object('title',g.title,'author',u.display_name,'description',g.description,'tag',g.tags[1],
+                       'controls',g.controls,'visibility',g.visibility),true
+FROM games g JOIN game_versions v ON (g.id,g.published_version_id)=(v.game_id,v.id)
+JOIN users u ON u.id=g.owner_id
+JOIN LATERAL (SELECT id FROM generation_jobs j WHERE j.owner_id=g.owner_id AND j.game_id=g.id
+      AND j.version_id=v.id AND j.status='succeeded' ORDER BY j.completed_at DESC LIMIT 1) j ON true
+WHERE g.owner_id IS NOT NULL AND g.status='published' AND NOT v.quarantined
+ AND v.files ?& array['manifest.json','cover.png']
+ AND NOT EXISTS (SELECT 1 FROM publication_requests r WHERE r.game_id=g.id)
+ON CONFLICT DO NOTHING;
+
+-- Existing installations opt in to daily caps explicitly. NULL is unconfigured, 0 is closed.
+CREATE TABLE IF NOT EXISTS generation_policy (
+    singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
+    default_daily integer CHECK (default_daily BETWEEN 0 AND 10000),
+    model_limit integer CHECK (model_limit BETWEEN 0 AND 1000000),
+    paused boolean NOT NULL DEFAULT false,
+    revision integer NOT NULL DEFAULT 0,
+    azure_usd numeric(10,2) CHECK (azure_usd >= 0),
+    azure_expiry date,
+    azure_checked_at timestamptz
+);
+INSERT INTO generation_policy DEFAULT VALUES ON CONFLICT DO NOTHING;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS daily_limit integer CHECK (daily_limit BETWEEN 0 AND 10000);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS generation_paused boolean NOT NULL DEFAULT false;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS limit_revision integer NOT NULL DEFAULT 0;
+ALTER TABLE generation_jobs ADD COLUMN IF NOT EXISTS billing_mode text NOT NULL DEFAULT 'standard'
+    CHECK(billing_mode IN ('standard','support','upload'));
+CREATE OR REPLACE FUNCTION quota_day() RETURNS date LANGUAGE SQL STABLE AS
+    $$ SELECT (now() AT TIME ZONE 'Asia/Shanghai')::date $$;
+
+CREATE TABLE IF NOT EXISTS quota_changes (
+    request_id uuid PRIMARY KEY,
+    actor uuid NOT NULL,
+    owner_id uuid REFERENCES users(id) ON DELETE CASCADE,
+    day date NOT NULL DEFAULT quota_day(),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    delta integer NOT NULL DEFAULT 0 CHECK(delta BETWEEN -10000 AND 10000),
+    reason text NOT NULL,
+    payload jsonb NOT NULL,
+    previous jsonb NOT NULL,
+    updated jsonb NOT NULL
+);
+CREATE INDEX IF NOT EXISTS quota_overrides ON quota_changes(owner_id,day);
+
+-- A job can have exactly one hold and at most one terminal movement. Past jobs are not billed.
+CREATE TABLE IF NOT EXISTS task_credits (
+    job_id uuid PRIMARY KEY REFERENCES generation_jobs(id) ON DELETE CASCADE,
+    owner_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    day date NOT NULL DEFAULT quota_day(),
+    reserved_at timestamptz NOT NULL DEFAULT now(),
+    state text NOT NULL CHECK(state IN ('held','spent','released','exempt')),
+    settled_at timestamptz,
+    CHECK((state IN ('spent','released')) = (settled_at IS NOT NULL))
+);
+CREATE INDEX IF NOT EXISTS daily_credits ON task_credits(owner_id,day);
+CREATE OR REPLACE FUNCTION settle_credit() RETURNS TRIGGER LANGUAGE plpgsql AS $$
+BEGIN
+    IF NEW.status IS DISTINCT FROM OLD.status AND NEW.status IN ('succeeded','failed','cancelled') THEN
+        UPDATE task_credits SET state=CASE WHEN NEW.status='succeeded' THEN 'spent' ELSE 'released' END,
+            settled_at=clock_timestamp() WHERE job_id=NEW.id AND state='held';
+    END IF;
+    RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS credit_settlement ON generation_jobs;
+CREATE TRIGGER credit_settlement AFTER UPDATE OF status ON generation_jobs
+    FOR EACH ROW EXECUTE FUNCTION settle_credit();
+
+CREATE TABLE IF NOT EXISTS model_usage (
+    job_id uuid NOT NULL REFERENCES generation_jobs(id) ON DELETE CASCADE,
+    ordinal integer NOT NULL CHECK (ordinal > 0),
+    day date NOT NULL DEFAULT quota_day(),
+    reserved_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    finished_at timestamptz,
+    node text,
+    ok boolean,
+    http_status integer,
+    elapsed_ms integer,
+    input_tokens bigint, output_tokens bigint, total_tokens bigint,
+    PRIMARY KEY (job_id,ordinal)
+);
+CREATE INDEX IF NOT EXISTS model_usage_day ON model_usage(day);
+CREATE OR REPLACE VIEW account_balance AS
+WITH debits AS (
+    SELECT owner_id,count(*) FILTER(WHERE state='spent')::int AS spent,
+        count(*) FILTER(WHERE state='held')::int AS held
+    FROM task_credits WHERE day=quota_day() GROUP BY owner_id
+), extra AS (
+    SELECT owner_id,sum(delta)::int AS delta FROM quota_changes
+    WHERE day=quota_day() AND owner_id IS NOT NULL GROUP BY owner_id
+)
+SELECT u.id,u.role,u.display_name,u.daily_limit,u.generation_paused AS paused,u.limit_revision AS revision,
+    coalesce(u.daily_limit,p.default_daily) AS allocation,coalesce(x.delta,0) AS adjustment,
+    coalesce(d.held,0) AS held,coalesce(d.spent,0) AS spent,
+    CASE WHEN coalesce(u.daily_limit,p.default_daily) IS NOT NULL THEN
+    greatest(0,coalesce(u.daily_limit,p.default_daily)+coalesce(x.delta,0)-coalesce(d.held,0)-coalesce(d.spent,0)) END AS remaining
+FROM users u CROSS JOIN generation_policy p LEFT JOIN debits d ON u.id=d.owner_id
+    LEFT JOIN extra x ON u.id=x.owner_id;
+
+-- The long-lived token is kept in a URL fragment. Only its digest reaches storage.
+ALTER TABLE share_links ADD COLUMN IF NOT EXISTS id uuid NOT NULL DEFAULT gen_random_uuid();
+CREATE UNIQUE INDEX IF NOT EXISTS share_link_identity ON share_links(id);
+CREATE TABLE IF NOT EXISTS share_visits (
+    grant_hash bytea PRIMARY KEY CHECK (octet_length(grant_hash)=32),
+    link_id uuid NOT NULL REFERENCES share_links(id) ON DELETE CASCADE,
+    version_id text NOT NULL,
+    expires_at timestamptz NOT NULL DEFAULT now()+interval '1 hour'
+);
+CREATE INDEX IF NOT EXISTS visit_expiry ON share_visits(expires_at);
+CREATE INDEX IF NOT EXISTS visit_link ON share_visits(link_id);
+CREATE OR REPLACE VIEW released_versions AS
+    SELECT g.id,g.title,g.author,g.description,g.tags,g.controls,g.published_at,g.visibility,
+         v.id AS version,v.prefix,v.files,g.owner_id,g.featured_rank
+    FROM games g JOIN game_versions v ON (v.game_id,v.id)=(g.id,g.published_version_id)
+    WHERE g.status='published' AND NOT v.quarantined;
+CREATE OR REPLACE VIEW active_link_visits AS
+    SELECT t.grant_hash,r.id,r.version,r.prefix,r.files
+    FROM share_visits t JOIN share_links l ON t.link_id=l.id
+    JOIN released_versions r ON r.id=l.game_id AND r.version=t.version_id
+    WHERE t.expires_at>now() AND r.visibility='link';
+
+-- Anonymous tab sessions. No IP, account, free text, full URL or game input is stored.
+CREATE TABLE IF NOT EXISTS play_sessions (
+    game_id text NOT NULL,
+    version_id text NOT NULL,
+    session_hash bytea NOT NULL CHECK(octet_length(session_hash)=32),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    device text NOT NULL CHECK(device IN ('touch','desktop')),
+    source text NOT NULL CHECK(source IN ('discover','next','recent','link','direct')),
+    loaded boolean NOT NULL DEFAULT false,
+    ready boolean NOT NULL DEFAULT false,
+    started boolean NOT NULL DEFAULT false,
+    completed boolean NOT NULL DEFAULT false,
+    replayed boolean NOT NULL DEFAULT false,
+    continued boolean NOT NULL DEFAULT false,
+    failed boolean NOT NULL DEFAULT false,
+    feedback text CHECK(feedback IN ('fun','unclear','hard','stuck')),
+    PRIMARY KEY(game_id,version_id,session_hash),
+    FOREIGN KEY(game_id,version_id) REFERENCES game_versions(game_id,id) ON DELETE CASCADE,
+    CHECK(NOT ready OR loaded),
+    CHECK(ready OR NOT (started OR completed OR replayed)),
+    CHECK(NOT continued OR completed)
+);
+CREATE INDEX IF NOT EXISTS play_rate ON play_sessions(created_at);
+CREATE INDEX IF NOT EXISTS play_versions_recent ON play_sessions(game_id,version_id,created_at);
+CREATE TABLE IF NOT EXISTS catalog_settings (
+    singleton boolean PRIMARY KEY DEFAULT true CHECK(singleton),
+    revision integer NOT NULL DEFAULT 0
+);
+
+-- Ephemeral worker liveness and transport mode. Never share endpoints, credentials or host names.
+CREATE TABLE IF NOT EXISTS worker_status (
+    worker_id uuid PRIMARY KEY,
+    transport text NOT NULL CHECK(transport IN ('https','demo_http','unconfigured','blocked')),
+    checked_at timestamptz NOT NULL DEFAULT now()
 );

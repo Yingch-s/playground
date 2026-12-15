@@ -1,6 +1,7 @@
 "use client";
 
 import {useEffect, useRef, useState} from "react";
+import {CreditLine,useCredits} from "./credits";
 import {Icon} from "./shared";
 import {send, RequestError, errorMessage} from "./client-api";
 import type {Workspace} from "./session";
@@ -13,6 +14,7 @@ const ideas = [
 ];
 
 export function Studio({draft}: Pick<Workspace, "draft">) {
+  const credits=useCredits();
   const [prompt, setPrompt] = useState(draft?.prompt ?? "");
   const [saved, setSaved] = useState(prompt);
   const [busy, setBusy] = useState(false);
@@ -34,7 +36,7 @@ export function Studio({draft}: Pick<Workspace, "draft">) {
   },[file]);
 
   async function generate() {
-    if (busy) return;
+    if (busy||credits.blocked) return;
     setBusy(true);
     setError("");
     try {
@@ -45,6 +47,7 @@ export function Studio({draft}: Pick<Workspace, "draft">) {
     } catch (err) {
       if (err instanceof RequestError && err.status === 401) location.replace("/?auth=create");
       else setError(errorMessage(err));
+      credits.refresh();
       setBusy(false);
     }
   }
@@ -83,6 +86,7 @@ export function Studio({draft}: Pick<Workspace, "draft">) {
           <img alt="已选图片" src={thumb}/><small className="ellipsis">{file.name}</small>
           <button disabled={busy} aria-label="移除图片" onClick={()=>setFile(undefined)}><Icon name="close" size={16}/></button>
         </div>}
+        <CreditLine credits={credits}/>
         <div className="between bottomRow wrap">
           <div className="row">
           <button disabled={busy} onClick={()=>picker.current?.click()}><Icon name="image" size={17}/>{file?"更换图片":"添加图片"}</button>
@@ -92,7 +96,7 @@ export function Studio({draft}: Pick<Workspace, "draft">) {
           }}><Icon name="dice" size={17}/>随机灵感</button></div>
           <div className="row launch"><small>{prompt.length}/600</small>
             <button disabled={busy || prompt===saved || !prompt.trim()} onClick={save}>保存草稿</button>
-            <button className="primary" disabled={busy || !prompt.trim()} onClick={generate}>
+            <button className="primary" disabled={busy || !prompt.trim() || !!credits.blocked} onClick={generate}>
               <Icon name="sparkle" size={17}/>{busy?"提交中…":"生成游戏"}</button>
           </div>
         </div>

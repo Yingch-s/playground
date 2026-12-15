@@ -41,6 +41,7 @@ def cancel_during_planning(db,owner):
 
     identity=db.execute("""INSERT INTO generation_jobs(owner_id,request_id,prompt)
                       VALUES (%s,%s,%s) RETURNING id""",(owner,uuid4(),FAULTS[0].rule)).fetchone()["id"]
+    db.execute("INSERT INTO task_credits(job_id,owner_id,state) VALUES(%s,%s,'held')",(identity,owner))
     waiting,release=Event(),Event()
     class SlowReply(BaseHTTPRequestHandler):
         def do_POST(self):
@@ -96,6 +97,7 @@ def main():
             task=db.execute("""INSERT INTO generation_jobs(owner_id,request_id,prompt,created_at)
                 VALUES (%s,%s,%s,date_trunc('day',now())) RETURNING id,owner_id""",
                 (uid,uuid4(),FAULTS[0].rule)).fetchone()
+            db.execute("INSERT INTO task_credits(job_id,owner_id,state) VALUES(%s,%s,'held')",(task["id"],uid))
             tasks.append(task)
         tasks.sort(key=lambda t:t["id"])  # deliberate ties
         def positions():
@@ -171,7 +173,9 @@ def main():
         elapsed=cancel_during_planning(db,pending["owner_id"])
         require(db.execute("""SELECT count(*) AS n FROM generation_jobs WHERE status='cancelled'
                     AND run_id IS NULL AND game_id IS NULL AND version_id IS NULL""").fetchone()["n"]==3,"cancel lost")
-        print(f"workers={WORKERS} succeeded={COUNT} duplicate_claims=0 cancelled=3 reclaimed=1 abort_seconds={elapsed:.1f} "
+        settled={r["state"]:r["n"] for r in db.execute("SELECT state,count(*) AS n FROM task_credits GROUP BY state")}
+        require(settled=={"spent":COUNT,"released":3},"cancelled or reclaimed job misbilled")
+        print(f"credits={COUNT} released=3 held=0 workers={WORKERS} succeeded={COUNT} duplicate_claims=0 cancelled=3 reclaimed=1 abort_seconds={elapsed:.1f} "
               f"seconds={time.monotonic()-clock:.1f}",flush=True)
 
 

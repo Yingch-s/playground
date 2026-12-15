@@ -1,0 +1,28 @@
+# Local-only rehearsal. Use with compose.yaml and a new, explicitly named project.
+name: playground-walkthrough
+services:
+  db:
+    environment:
+      POSTGRES_DB: playground_walkthrough
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U playground -d playground_walkthrough"]
+  init:
+    environment:
+      PGDATABASE: playground_walkthrough
+  api:
+    environment:
+      PGDATABASE: playground_walkthrough
+  content:
+    environment:
+      PGDATABASE: playground_walkthrough
+  web:
+    environment:
+      PLAYGROUND_WALKTHROUGH: "1"
+  worker:
+    env_file: !reset []
+    environment:
+      PGDATABASE: playground_walkthrough
+    volumes:
+      - ./api/examples:/examples:ro
+      - ./scripts/walkthrough.py:/app/agent_lab/walkthrough.py:ro
+    command: ["python","walkthrough.py"]

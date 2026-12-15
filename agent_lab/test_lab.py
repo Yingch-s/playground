@@ -8,12 +8,30 @@ from unittest.mock import patch
 
 from agents import OpenSpec, apply_edits
 from cases import BRIEFS, probes
-from gateway import LabError, Responses, decode
+from gateway import LabError, Responses, decode, transport, credentials
 from run import graph
 from verify import validate
 
 
 class Checks(unittest.TestCase):
+    def test_gateway_mode_without_calling_provider(self):
+        from os import environ
+        demo="http://demo.example.com/v1"
+        with patch.dict(environ,{"PLAYGROUND_MODEL_BASE_URL":demo,"PLAYGROUND_MODEL":"stub",
+                        "PLAYGROUND_MODEL_API_KEY":"fixture","PLAYGROUND_REQUIRE_HTTPS":"0",
+                        "PLAYGROUND_ALLOW_HTTP_FOR":""}):
+            self.assertEqual(transport(),"blocked")
+            environ["PLAYGROUND_ALLOW_HTTP_FOR"]=demo
+            self.assertEqual(transport(),"demo_http")
+            environ["PLAYGROUND_REQUIRE_HTTPS"]="1"
+            with self.assertRaisesRegex(LabError,"plaintext_requires_explicit_endpoint"):
+                credentials(demo)
+            self.assertEqual(transport(),"blocked")
+            environ["PLAYGROUND_MODEL_BASE_URL"]="https://demo.example.com/v1"
+            self.assertEqual(transport(),"https")
+            environ["PLAYGROUND_MODEL_API_KEY"]=""
+            self.assertEqual(transport(),"unconfigured")
+
     def test_transport(self):
         result = {"status":"completed","output":[{"type":"message","content":[
             {"type":"output_text","text":"done"}]}],"usage":{"input_tokens":8}}

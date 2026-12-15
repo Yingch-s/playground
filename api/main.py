@@ -3,16 +3,24 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 import auth
+import engagement
 import creation
 import maintenance
+import quota
+import reviews
+import sharing
 import workspace
-from services import CONTENT_ORIGIN, CONTENT_PORT, connect
+from services import CONTENT_ORIGIN, CONTENT_PORT, ORIGINS, connect
 
 app = FastAPI(title="Playground")
 app.include_router(auth.router)
+app.include_router(engagement.router)
 app.include_router(workspace.router)
 app.include_router(creation.router)
 app.include_router(maintenance.router)
+app.include_router(reviews.router)
+app.include_router(quota.router)
+app.include_router(sharing.router)
 
 
 @app.middleware("http")
@@ -35,7 +43,7 @@ async def validation_error(request: Request, exc: RequestValidationError):
 
 
 SELECT_GAME = """
-    SELECT id, title, author, description, tags, controls, published_at, version,
+    SELECT id, title, author, description, tags, controls, published_at, version, featured_rank,
            '/' || prefix || 'cover.png' AS cover,
            '/' || prefix || 'manifest.json' AS manifest
     FROM published_games
@@ -45,8 +53,8 @@ SELECT_GAME = """
 def catalog_entry(row):
     # The catalog may use a lighter rendition without changing the versioned package.
     if CONTENT_ORIGIN.startswith("https://"):
-        return {**row, "cover": f"/covers/{row['id']}/{row['version']}.webp"}
-    return row
+        return {**row, "site_origin":ORIGINS[0], "cover": f"/covers/{row['id']}/{row['version']}.webp"}
+    return {**row,"site_origin":ORIGINS[0]}
 
 
 @app.get("/health")

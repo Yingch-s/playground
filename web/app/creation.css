@@ -79,3 +79,13 @@
 .agentLog strong{color:#edf4ff}
 .pastTurns summary,.agentLog summary{cursor:pointer}
 .pastTurns .brief{font-size:13px;margin:10px 0 6px}
+
+.walkthrough{background:#102939;color:#a9e7e8;text-align:center;font-size:13px;padding:9px 16px;line-height:1.6}
+
+.journal li.problem,.journal li.problem p{color:#ffd091}
+.journal li.problem:before{background:#f8b655;box-shadow:0 0 0 4px #f4ba4f20}
+.journal li.verified strong{color:#56e6cb}
+@media(min-width:961px) and (min-height:580px){
+  .journal{position:sticky;top:calc(var(--head) + 16px);max-height:calc(100dvh - var(--head) - 32px);overflow:auto;scrollbar-gutter:stable}
+  .agentLog summary{position:sticky;top:-21px;background:var(--panel);z-index:1;padding:11px 0}
+}

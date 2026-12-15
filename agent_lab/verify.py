@@ -44,9 +44,7 @@ def bundle(source, sprite=None):
     if sprite:
         files["assets/player.png"] = base64.b64encode(sprite).decode("ascii")
         files["index.html"] = files["index.html"].replace("<body>", '<body><img crossorigin="anonymous" id="art" src="assets/player.png" hidden alt="">')
-        files["runtime.js"] = files["runtime.js"].replace("game=createGame();", 'game=createGame(document.getElementById("art"));').replace(
-            "  new Phaser.Game(", '  function boot(){ new Phaser.Game(').replace(
-            "scene:{create:init,update}});", 'scene:{create:init,update}}); }\n  document.getElementById("art").decode().then(boot,()=>notify("error"));')
+        files["runtime.js"] = files["runtime.js"].replace("game=createGame();", 'game=createGame(document.getElementById("art"));')
     return files
 
 

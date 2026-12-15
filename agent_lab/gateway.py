@@ -27,13 +27,27 @@ def credentials(allow_http_for):
             if k.strip() in values:
                 values[k.strip()] = v.strip().strip("\"'")
     base, model, key = [values[n] for n in names]
-    url = urlsplit(base)
+    try:
+        url = urlsplit(base)
+        _ = url.port
+    except ValueError:
+        raise LabError("model_config_invalid") from None
     if (not model or not key or not url.hostname or url.username is not None
             or url.query or url.fragment or url.scheme not in ("http", "https")):
         raise LabError("model_config_invalid")
-    if url.scheme == "http" and allow_http_for != base:
+    strict = os.environ.get("PLAYGROUND_REQUIRE_HTTPS", "0").strip().lower() not in ("0","off","false")
+    if url.scheme == "http" and (strict or allow_http_for != base):
         raise LabError("plaintext_requires_explicit_endpoint")
     return url, model, key
+
+
+def transport():
+    """Only a mode can be exported to the site. No network or inference request is made."""
+    try:
+        url, _, _ = credentials(os.environ.get("PLAYGROUND_ALLOW_HTTP_FOR"))
+    except LabError as exc:
+        return "blocked" if str(exc) == "plaintext_requires_explicit_endpoint" else "unconfigured"
+    return "https" if url.scheme == "https" else "demo_http"
 
 
 def decode(raw, content_type):
@@ -70,6 +84,7 @@ class Responses:
         self.usage = []
         self.on_retry = None
         self.reserve = None
+        self.on_finish = None
         self._socket = None
         self._stopped = False
 
@@ -100,16 +115,16 @@ class Responses:
         start = time.monotonic()
         if self._stopped:
             raise LabError("lease_lost")
-        if self.reserve:
-            self.reserve()
-        record = {"node": role}
-        self.usage.append(record)
         payload = json.dumps({"model": self.model, "store": False, "stream": True,
                               "instructions": instructions,
                               "input": [{"role": "user", "content": [{"type": "input_text",
                                   "text": json.dumps(data, ensure_ascii=False)}]}]}, ensure_ascii=False).encode()
         conn_type = http.client.HTTPSConnection if self.url.scheme == "https" else http.client.HTTPConnection
         conn = conn_type(self.url.hostname, self.url.port, timeout=120)
+        if self.reserve:
+            self.reserve()
+        record = {"node": role}
+        self.usage.append(record)
         try:
             conn.request("POST", self.url.path.rstrip("/") + "/responses", payload,
                          {"Content-Type": "application/json", "Accept": "text/event-stream, application/json",
@@ -131,6 +146,7 @@ class Responses:
             record["model_matches"] = name == self.model if name else None
             if self._key in text:
                 raise LabError("credential_in_output")
+            record["ok"] = True
             return text
         except (OSError, http.client.HTTPException, ValueError, TypeError, KeyError, AttributeError):
             raise LabError("model_transport_or_format") from None
@@ -138,3 +154,5 @@ class Responses:
             self._socket = None
             conn.close()
             record["ms"] = round((time.monotonic() - start) * 1000)
+            if self.on_finish:
+                self.on_finish(record)

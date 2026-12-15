@@ -1,0 +1,51 @@
+.submission.access{width:min(810px,94vw)}
+.submitGrid{display:grid;grid-template-columns:1fr 1.2fr;gap:24px}
+.submitGrid>*{min-width:0}
+.releaseCard{background:#091426;border:1px solid #283957;border-radius:17px;overflow:hidden;overflow-wrap:anywhere}
+.releaseCard img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}
+.releaseCard>div{padding:16px}
+.releaseCard h3{margin:10px 0 3px}
+.releaseCard p{font-size:14px;color:#b7c7df;margin-top:10px}
+.scopeTabs{background:#071123;border:1px solid #263752;padding:4px;border-radius:13px;display:flex;gap:4px}
+.scopeTabs button{font-size:14px;border-radius:10px;flex:1;color:#adbfda;padding:8px 6px}
+.scopeTabs button[aria-pressed=true]{color:#71f2e8;background:#15384d}
+.releaseStatus,.noticeList{padding:16px 18px;background:#102337;border:1px solid #23435a;border-radius:15px;overflow-wrap:anywhere}
+.releaseStatus.pending b,.noticeList b{color:var(--aqua)}
+.releaseStatus.rejected{background:#2c2030;border-color:#583746}
+.releaseStatus p{font-size:14px;color:#d5e1f6;margin-top:6px}
+.noticeList{margin-bottom:20px}
+.noticeList a{justify-content:flex-start;text-align:left;font-weight:500}
+.reviewDiff{display:grid;gap:8px;padding:16px;background:#081427;border-radius:14px}
+.reviewDiff>div{display:grid;grid-template-columns:78px minmax(0,1fr);font-size:14px}
+.reviewDiff del{display:block;color:#9eadc6}
+.reviewCover{width:130px;max-width:36%;border-radius:9px}
+.reviewGrid .entry{display:block;width:100%;margin-top:7px;padding:11px 14px;background:#081325;border:1px solid #273b58;border-radius:10px}
+.reviewGrid .field{font-size:14px;color:#c7d5ea}
+.reviewGrid label input[type=checkbox]{width:17px;height:17px;accent-color:#30c7dc;flex:none}
+.reviewGrid .stage{width:100%}
+@media(max-width:720px){
+ .submitGrid{grid-template-columns:1fr;gap:17px}
+ .releaseCard{display:flex;align-items:center}
+ .releaseCard img{width:38%;margin:9px;border-radius:10px}
+ .releaseCard>div{padding:10px 10px 10px 0;min-width:0}
+ .releaseCard p{max-height:60px;overflow:auto}
+ .releaseCard h3{margin:4px 0}
+ .reviewDiff>div{grid-template-columns:66px minmax(0,1fr)}
+ .noticeList a,.noticeList button{font-size:13px}
+}
+
+.shareDialog.access{width:min(430px,94vw);text-align:left}
+.shareDialog h2{font-size:20px;margin:0}
+.shareDialog .shareQR{align-self:center;border-radius:14px;max-width:100%;height:auto}
+.shareDialog .entry{font-size:14px}
+.shareDialog p{font-size:14px;line-height:1.7}
+.linkManager{border:1px solid #254a63;background:#0c2236;border-radius:16px;padding:18px}
+.shareEmpty{min-height:90svh}
+.releaseCard.smallCard{display:flex;align-items:center}
+.releaseCard.smallCard img{width:37%;aspect-ratio:1;flex:none}
+.releaseCard.smallCard p{display:none}
+.scopeTabs.cropChoice{background:transparent;border:0;padding:0}
+.scopeTabs.cropChoice button{min-height:28px;padding:4px;font-size:12px}
+.scopeTabs.cropChoice button[aria-pressed=true]{background:#1d2d48;color:var(--fg)}
+.sideinfo .shareButton{flex:1}
+.sideinfo .shareDialog .row{margin:0}
