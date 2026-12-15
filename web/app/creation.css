@@ -45,6 +45,13 @@
   .feature h1{max-width:78vw}
 }
 .revisionDialog input[type=checkbox]{width:auto;accent-color:var(--aqua)}
+.cancelJob,.visualReview{margin:14px 0;font-size:14px;line-height:1.6;color:#c1d5ed}
+.cancelJob .row{flex-wrap:wrap}
+.cancelJob .row button:last-child{color:#ffb6b8}
+.visualReview{padding:12px 14px;border-radius:12px;background:#102337}
+.visualReview summary{cursor:pointer;color:var(--aqua)}
+.visualReview small{display:block;margin-top:5px}
+.visualReview p{margin:10px 0}
 .jobTotals{display:block;margin-top:9px;font-variant-numeric:tabular-nums}
 .journal .back{margin-right:12px}
 .history{padding:15px 18px;border:1px solid var(--line);background:var(--panel);border-radius:16px;margin-top:8px}

@@ -11,4 +11,9 @@ agent_lab/*
 !agent_lab/worker.txt
 !agent_lab/runtime/
 !agent_lab/runtime/**
+!agent_lab/sandbox/
+agent_lab/sandbox/*
+!agent_lab/sandbox/runner.cjs
+!agent_lab/sandbox/observe.cjs
+!agent_lab/sandbox/package-lock.json
 !agent_lab/*.py

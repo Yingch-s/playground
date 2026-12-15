@@ -86,7 +86,7 @@ def graph(client, case, brief, folder, log, draft_only=False, *, sprite=None, st
         params = {"sprite":sprite} if sprite else {}
         report = validate(case, path, s["source"], s["spec"], **params)
         review = path / "review.json"
-        if review.exists() and report["verdict"] != "blocked":
+        if review.exists() and report["verdict"] in ("pass","fixable"):
             item = read(review)
             if item["source_hash"] != report["source_hash"]:
                 raise LabError("review_mismatch")

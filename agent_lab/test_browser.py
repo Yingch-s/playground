@@ -48,6 +48,36 @@ class BrowserChecks(unittest.TestCase):
         result=self.run_case(GESTURE,[["hold","ArrowRight"],["wait",12],["release","ArrowRight"]],
                              [["down",120,220],["move",430,220],["wait",12],["up"]])
         self.assertEqual(result["verdict"],"pass",result["issues"])
+        self.assertGreaterEqual(result["visual"]["texts"],8)
+        self.assertEqual(result["visual"]["status"],"clear")
+
+    def test_logical_pixels_and_same_frame_delivery(self):
+        # Each event has to reach the *game* at its precise integer position.
+        path=[["click",n,200-n] for n in (79,80,81,119,120,121)]
+        design=OpenSpec(title="Input",goal="Read points",controls="Tap",rules=["Points","No frame"],
+            checks=["Win","Lose"],art="Blue",win_score=5,loss_score=0,win_path=path,
+            loss_path=[["click",78,122]]).model_dump()
+        source=GESTURE[:GESTURE.index("  function event")]+"""
+  const points=[79,80,81,119,120,121];let index=0;
+  function event(e){
+    if(e.type!=="down")return;
+    if(ticks!==0 || e.x!==points[index++] || e.x+e.y!==200){phase="lost";return;}
+    phase=index===points.length?"won":"playing"; score=phase==="won"?5:0;
+  }
+"""+GESTURE[GESTURE.index("  function draw"):]
+        with tempfile.TemporaryDirectory() as folder:
+            result=validate("custom",Path(folder),source,design)
+            self.assertEqual(result["verdict"],"pass",result["issues"])
+            self.assertFalse(result["driverErrors"])
+
+    def test_js_comments_are_not_api_calls(self):
+        note="// A round workshop window looks out on the distant hills.\n/* document */\n"
+        win=[["drag",150,200,820,200,12]]
+        loss=[["drag",150,200,410,200,12]]
+        result=self.run_case(note+GESTURE,win,loss)
+        self.assertEqual(result["verdict"],"pass",result["issues"])
+        for extra in ("window.name;", "const t='//'; document.title;", "/* unterminated"):
+            self.assertEqual(self.run_case(note+GESTURE+extra,win,loss)["verdict"],"blocked")
 
     def test_wrong_score_is_repairable(self):
         report=self.run_case(GESTURE.replace("?5:0","?6:0"),[["drag",100,210,800,210,12]],

@@ -2,6 +2,7 @@
 import http.client
 import json
 import os
+import socket
 import time
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -68,6 +69,18 @@ class Responses:
         self.usage = []
         self.on_retry = None
         self.reserve = None
+        self._socket = None
+        self._stopped = False
+
+    def interrupt(self):
+        """Wake up a blocked read after losing the job. Upstream billing may still apply."""
+        self._stopped = True
+        active = self._socket
+        if active is not None:
+            try:
+                active.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass  # another thread closed the socket
 
     def ask(self, role, instructions, data):
         try:
@@ -84,6 +97,8 @@ class Responses:
         if len(self.usage) >= 6:
             raise LabError("model_request_budget")
         start = time.monotonic()
+        if self._stopped:
+            raise LabError("lease_lost")
         if self.reserve:
             self.reserve()
         record = {"node": role}
@@ -98,6 +113,9 @@ class Responses:
             conn.request("POST", self.url.path.rstrip("/") + "/responses", payload,
                          {"Content-Type": "application/json", "Accept": "text/event-stream, application/json",
                           "Authorization": "Bearer " + self._key})
+            self._socket = conn.sock
+            if self._stopped:
+                raise LabError("lease_lost")
             reply = conn.getresponse()
             record["http"] = reply.status
             if reply.status != 200:
@@ -116,5 +134,6 @@ class Responses:
         except (OSError, http.client.HTTPException, ValueError, TypeError, KeyError, AttributeError):
             raise LabError("model_transport_or_format") from None
         finally:
+            self._socket = None
             conn.close()
             record["ms"] = round((time.monotonic() - start) * 1000)

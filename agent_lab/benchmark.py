@@ -27,7 +27,8 @@ def trial_folder(name):
 
 
 def manifest(cases,model):
-    files=["agents.py","rules.py","run.py","gateway.py","cases.py","verify.py","runtime/index.html","runtime/runtime.js"]
+    files=["agents.py","rules.py","run.py","gateway.py","cases.py","verify.py","visual.py","runtime/index.html","runtime/runtime.js",
+           "sandbox/runner.cjs","sandbox/observe.cjs","sandbox/package-lock.json"]
     return {"protocol":1,"ids":[c.name for c in cases],"cases":digest([dataclasses.asdict(c) for c in cases]),
             "engine":digest([hashlib.sha256((Path(__file__).parent/f).read_bytes()).hexdigest() for f in files]),
             "model":model}

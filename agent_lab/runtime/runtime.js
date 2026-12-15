@@ -2,6 +2,12 @@
 (() => {
   const notify = type => parent.postMessage({channel:"playground-v1", type}, "*");
   const W=960, H=540;
+  // Chromium reports float32 CSS coordinates on touch devices. Preserve fractional
+  // motion, removing only sub-0.0001px noise close to a logical pixel boundary.
+  function logical(v) {
+    const nearest=Math.round(v);
+    return Math.abs(v-nearest)<0.0001 ? nearest : v;
+  }
   const clock=window.__labClock;
   let game, ctx, tex, frame=0, remainder=0, last, sent=false;
   const reset = () => {
@@ -44,7 +50,10 @@
         if(!e.isPrimary) return;
         if(key==="down") {el.focus();el.setPointerCapture(e.pointerId);}
         const r=el.getBoundingClientRect();
-        input({type:key,x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height});
+        const x=logical((e.clientX-r.left)*W/r.width);
+        const y=logical((e.clientY-r.top)*H/r.height);
+        if(clock)clock.pointer={type:key,x,y};
+        input({type:key,x,y});
       });
     }
     for(const type of ["keydown","keyup"]) window.addEventListener(type,e=>{

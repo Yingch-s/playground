@@ -17,7 +17,7 @@ def claim(db):
     return db.execute("""WITH candidate AS (
         SELECT id,status FROM generation_jobs WHERE status='pending'
            OR (status='running' AND (lease_until IS NULL OR lease_until<=now()))
-        ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1)
+        ORDER BY created_at,id FOR UPDATE SKIP LOCKED LIMIT 1)
         UPDATE generation_jobs j SET status='running',run_id=gen_random_uuid(),
         step=CASE WHEN c.status='pending' THEN 'planner' ELSE 'resume' END,
         lease_until=now()+interval '30 seconds',started_at=coalesce(j.started_at,now())
@@ -37,16 +37,24 @@ def change(job, fields, args=(), *, condition=""):
 @contextmanager
 def heartbeat(job):
     stop=threading.Event()
+    on_lost=None
+    def register(callback):
+        nonlocal on_lost
+        on_lost=callback
     def renew():
         while not stop.wait(8):
             try:
                 change(job,"lease_until=now()+interval '30 seconds'")
+            except LabError as exc:
+                if on_lost and str(exc)=="lease_lost" and not stop.is_set():
+                    on_lost()
+                return
             except Exception:
                 return  # no more writes after expiry, the next worker can reclaim this job
     thread=threading.Thread(target=renew,daemon=True)
     thread.start()
     try:
-        yield
+        yield register
     finally:
         stop.set()
         thread.join(timeout=1)

@@ -156,6 +156,32 @@ class Authentication(unittest.TestCase):
         self.call("/api/jobs",404,{**payload,"base_job_id":str(uuid4())},owner)
         self.call("/api/jobs",422,{**payload,"source":"untrusted"},owner)
 
+    def test_cancel_job(self):
+        owner,other=self.sign(),self.sign(email=self.other)
+        with connect() as db:
+            uid=db.execute("SELECT id FROM users WHERE email=%s",(self.email,)).fetchone()["id"]
+            job=db.execute("""INSERT INTO generation_jobs(owner_id,request_id,prompt,status,step,run_id,lease_until)
+                VALUES (%s,%s,'test','running','implement',gen_random_uuid(),now()+interval '1 hour')
+                RETURNING id""",(uid,uuid4())).fetchone()["id"]
+        try:
+            path="/api/jobs/"+str(job)
+            self.call(path+"/cancel",401,{})
+            self.call(path+"/cancel",403,{},owner,marker=False)
+            self.call(path+"/cancel",404,{},other)
+            for _ in range(2):
+                self.assertEqual(self.call(path+"/cancel",200,{},owner)[0]["status"],"cancelled")
+            item=self.call(path,cookie=owner)[0]
+            self.assertEqual([e["step"] for e in item["events"]],["cancelled"])
+            self.assertIsNone(item["queue_position"])
+            self.assertIsNotNone(item["completed_at"])
+            self.call(path+"/preview",404,{},owner)
+            with connect() as db:
+                db.execute("UPDATE generation_jobs SET status='failed' WHERE id=%s",(job,))
+            self.call(path+"/cancel",409,{},owner)
+        finally:
+            with connect() as db:
+                db.execute("DELETE FROM generation_jobs WHERE id=%s",(job,))
+
     def test_creation_permissions(self):
         """Exercise job routes without queuing a model request."""
         payload = {"prompt": "test", "request_id": str(uuid4())}

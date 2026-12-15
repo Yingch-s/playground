@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Playground · 验证器复测与独立采样</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#070f20;color:#eaf2ff;font:15px/1.65 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1110px;margin:auto;padding:36px 24px 60px}h1{font-size:clamp(26px,4vw,42px);margin:.5em 0 .1em;line-height:1.3}
+h2{font-size:20px;margin:32px 0 12px}header,section{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+header{justify-content:space-between}b,.gain{color:#56ecdc}.loss{color:#ffb193}p,small,th,label{color:#aec1db}small{font-size:13px}
+button,select{font:inherit;border:1px solid #30405e;background:#102139;color:#dceafb;padding:6px 15px;border-radius:20px;cursor:pointer}
+button[aria-pressed=true]{color:#001d25;background:#54dfdb;border-color:transparent}button:focus-visible,select:focus-visible{outline:2px solid #53cdff}
+.panel{border:1px solid #243751;border-radius:16px;background:#0d192e;overflow-x:auto}
+table{border-collapse:collapse;width:100%;text-align:left;white-space:nowrap}td,th{padding:11px 18px;border-bottom:1px solid #233650}
+th{background:#11223a;font-size:13px}tr:last-child td{border:0}td small{margin-left:7px}tbody tr:hover{background:#14253f}
+.bar{width:114px;margin-top:6px;height:5px;border-radius:5px;background:#233653;overflow:hidden}.bar div{height:100%;background:#45dcca}
+#results td:last-child .bar div{background:#6b99ff}#controls{margin-bottom:14px}#hint{margin:7px 0 14px}#count{margin-left:auto}
+details{padding:16px 0;border-top:1px solid #253751}summary{font-weight:650;cursor:pointer}#method{margin-top:26px}
+#frames{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:14px;margin:0 0 18px}
+figure{margin:0}figure div{position:relative}figure img{width:100%;display:block;border-radius:9px}
+figure span{position:absolute;outline:2px solid #ff726b;outline-offset:2px;box-shadow:0 0 0 5px #26020a6b}
+figcaption{font-size:13px;margin:8px 0;color:#b3c6e1}
+@media(max-width:700px){main{padding:22px 14px}td,th{padding:9px 12px}button,select{font-size:13px;padding:6px 11px}.bar{width:75px}section{gap:7px}}
+</style>
+</head>
+<body><main>
+<header><b>PLAYGROUND　/　质量实验</b><small>20 道固定题 · 5 种交互 · 桌面与模拟触控</small></header>
+<h1>验证器改动带来了什么？</h1>
+<p id="lead"></p>
+<section id="metrics" aria-label="统计口径"></section>
+<p id="hint"></p>
+<div class="panel"><table id="results"></table></div>
+<p id="repeat"></p>
+<h2>逐题检查</h2>
+<section id="controls">
+<label>路径 <select id="arm" aria-label="生成路径"></select></label>
+<label>玩法 <select id="kind" aria-label="玩法"><option value="">全部</option></select></label>
+<label><input id="only" type="checkbox"> 只看结果有变化的题</label><small id="count" role="status"></small>
+</section>
+<div class="panel"><table id="cases"></table></div>
+<div id="method">
+<details open><summary>同一批脚本，哪些判定变了？</summary><p id="delta"></p></details>
+<details><summary>哪些脚本需要创作者检查画面？</summary><p id="visual"></p><div id="frames"></div><div class="panel"><table id="findings"></table></div></details>
+<details><summary>如何解读成本和采样波动？</summary><p>每轮对每题分别执行直接生成和完整工作流，策划组取同一工作流的初稿。冻结复测没有调用模型。生成耗时包含内部验证，排队、外测和发布不计入。重复采样覆盖相同的 20 道题，样本不代表任意创意。</p><div class="panel"><table id="cost"></table></div></details>
+</div>
+<small>本页可离线查看。逐版本 SHA-256、视觉提示及原始统计见同目录的 comparison.json。</small>
+</main>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+const data=JSON.parse(document.getElementById('data').textContent);
+const {arms,labels,panels,replay}=data, el=id=>document.getElementById(id);
+const notes={
+ strict:["最终通过","直接生成和策划初稿按严格外测计分，完整工作流还需内部接受。"],
+ external:["统一外测","三组都只看独立测试。冻结复测使用原实验记录的最终脚本，包括曾被内部拒绝的版本。"],
+ paced:["隔帧诊断","仅在连续点按或按键之间及紧随其后的检查前推进一帧。保留内部接受条件。该结果只用于定位时序问题。"]
+};
+const create=(tag,text)=>{const node=document.createElement(tag);if(text!=null)node.textContent=text;return node};
+function table(id,head,body){
+ const target=el(id);target.replaceChildren();
+ const row=target.createTHead().insertRow();head.forEach(h=>row.append(create("th",h)));
+ const tb=target.createTBody();
+ body.forEach(cells=>{const tr=tb.insertRow();cells.forEach(c=>tr.insertCell().append(c))});
+}
+let metric="strict";
+for(const key in notes){const btn=create('button',notes[key][0]);btn.dataset.key=key;btn.onclick=()=>{metric=key;render()};el("metrics").append(btn)}
+arms.forEach((k,i)=>el("arm").add(new Option(labels[i],k)));
+el("arm").value="workflow";
+Object.entries(data.kinds).forEach(([k,v])=>el("kind").add(new Option(v,k)));
+el("controls").onchange=render;
+function verdict(x){
+ return metric==="strict"?x.ok:metric==="external"?x.external==="passed":x.accepted!==false&&x.paced_external==="passed";
+}
+function score(p,k){return p.counts[k][metric]}
+function render(){
+ document.querySelectorAll("#metrics button").forEach(b=>b.setAttribute("aria-pressed",String(metric===b.dataset.key)));
+ el('hint').textContent=notes[metric][1];
+ table("results",["实验",...labels],panels.map(p=>[p.label,...arms.map(k=>{
+  const v=score(p,k),n=p.rows.length,cell=create("div",v+" / "+n);
+  cell.append(create("small",Math.round(100*v/n)+"%"));
+  const bar=create("div"),fill=create("div");bar.className="bar";fill.style.width=100*v/n+"%";bar.append(fill);cell.append(bar);return cell
+ })]));
+ const k=el("arm").value,kind=el("kind").value,out=[];
+ for(let i=0;i<panels[0].rows.length;i++){
+  const r=panels[0].rows[i];if(kind&&kind!==r.kind)continue;
+  const values=panels.map(p=>verdict(p.rows[i][k]));
+  if(el("only").checked&&new Set(values).size===1)continue;
+  const name=create("div",r.brief.split('《')[1].split('》')[0]);name.append(create("small",data.kinds[r.kind]));
+  out.push([name,...values.map((ok,j)=>{
+   const x=panels[j].rows[i][k],txt=create("span",ok?"通过":metric==="strict"&&x.reason!=="other"?data.reasons[x.reason]:"未通过");
+   txt.className=ok?"gain":"loss";txt.title=x.source_sha256||"无脚本";return txt;
+  })])
+ }
+ el("count").textContent=out.length+" / 20 题";
+ table("cases",["题目",...panels.map(p=>p.label)],out);
+}
+const a=panels[0].counts.workflow.strict,b=panels[1].counts.workflow.strict;
+el("lead").textContent="完整工作流从 "+a+"/20 变为 "+b+"/20。冻结复测保留原脚本、输入路径和分数要求。新采样单独列出。";
+if(data.pooled){
+ const q=data.pooled,st=data.stability.workflow;
+ el("repeat").textContent="两轮新采样合计，直接生成通过 "+q.direct.pass+"/40，完整工作流通过 "+q.workflow.pass+"/40。其中 "+(st['2']||0)+" 道题在两轮工作流中均通过，"+(st['1']||0)+" 道题只通过一轮。";
+}
+el("delta").textContent="触屏坐标校准后，"+replay.changes.length+" 份脚本的内部判定改变。涉及 "+replay.avoided.names.join("、")+"。按第一次内部通过就停止，最终仍通过 "+replay.first_pass+"/20。《溪上石》保留严格失败记录。";
+const flags=replay.records.filter(r=>r.visual.status==="review");
+el("visual").textContent="在 47 份脚本中，"+flags.length+" 份出现文字提示。按类型保留首处位置。提示不影响功能分数。";
+for(const sample of data.images){
+ const fig=create("figure"),box=create("div"),img=create("img"),marker=create("span");
+ const [l,t,r,b]=sample.finding.bounds;
+ img.src="data:image/png;base64,"+sample.png;img.alt=sample.name+" · "+sample.finding.message;
+ Object.assign(marker.style,{left:l/9.6+"%",top:t/5.4+"%",width:(r-l)/9.6+"%",height:(b-t)/5.4+"%"});
+ box.append(img,marker);fig.append(box,create("figcaption",sample.note));el("frames").append(fig);
+}
+table("findings",["脚本","来源","提示"],flags.map(r=>[r.name,r.arm==="direct"?"直接生成":"工作流 v"+r.revision,r.visual.findings.map(f=>f.message+" ("+f.frame+")").join("、")]));
+table("cost",["批次","路径","平均耗时（秒）","平均 tokens","修复请求"],panels.filter(p=>p.usage).flatMap(p=>arms.map((k,i)=>{
+ const u=p.usage[k];return [p.label,labels[i],u.ms.mean==null?"—":(u.ms.mean/1000).toFixed(1),u.tokens.mean==null?"—":Math.round(u.tokens.mean),u.repair_attempts]
+})));
+render();
+</script></body></html>

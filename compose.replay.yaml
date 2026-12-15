@@ -1,0 +1,22 @@
+# Overlay for a fresh project. Only the browser queue and the read-only fixture are needed.
+services:
+  replay:
+    build:
+      context: .
+      dockerfile: agent_lab/Worker.Dockerfile
+    environment:
+      PLAYGROUND_EXCHANGE: /exchange
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 768m
+    depends_on:
+      - runner
+    volumes:
+      - checks:/exchange
+      - jobs:/app/artifacts
+      - ./agent_lab/fixtures:/frozen:ro
+      - ./docs/benchmark:/baseline:ro
+    command: ["python", "bench_frozen.py", "/frozen/games.json", "/baseline/results.json", "/app/artifacts/replay"]

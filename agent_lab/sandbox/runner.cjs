@@ -4,8 +4,25 @@ const {chromium}=require("playwright-core");
 const http=require("node:http");
 const fs=require("node:fs");
 const crypto=require("node:crypto");
-const {files,desktop,touch}=JSON.parse(fs.readFileSync(0,"utf8"));
-const out={issues:[], observations:[], shots:{}, ready:0, resources:[]};
+const observeText=require("./observe.cjs");
+const request=JSON.parse(fs.readFileSync(0,"utf8"));
+if(typeof request.scan==="string"){
+  // Parse only. The original candidate is never evaluated here or rewritten for the browser.
+  const {parse}=require("acorn");
+  const source=request.scan, parts=[];
+  let pos=0,code=null;
+  try{
+    parse(source,{ecmaVersion:"latest",sourceType:"script",onComment:(_block,_text,start,end)=>{
+      parts.push(source.slice(pos,start)," ");
+      pos=end;
+    }});
+    code=parts.join("")+source.slice(pos);
+  }catch(e){ /* On a parse error the existing block stands. */ }
+  process.stdout.write(JSON.stringify({code,source_hash:crypto.createHash("sha256").update(source).digest("hex")}));
+  return;
+}
+const {files,desktop,touch}=request;
+const out={issues:[], observations:[], shots:{}, ready:0, resources:[], textBoxes:{}, driverErrors:[]};
 function issue(msg){
   if(out.issues.length<12) out.issues.push(String(msg).replace(/http:\/\/127\.0\.0\.1:\d+/g,"").slice(0,230));
 }
@@ -34,6 +51,7 @@ async function test(browser, mode, actions){
   const mobile=mode==="touch", fixed=mode!=="live";
   const size=mobile?{width:640,height:360}:{width:960,height:540};
   const context=await browser.newContext({viewport:size,hasTouch:mobile,serviceWorkers:"block"});
+  await context.addInitScript(observeText);
   if(fixed)await context.addInitScript(()=>{
     if(window===window.top)return;
     window.__labClock={};
@@ -66,6 +84,7 @@ async function test(browser, mode, actions){
   if(mode==="desktop")out.spriteDrawn=await frame.evaluate(()=>!!window.__labClock.used);
   const capture=async label=>{
     await frame.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(1)))));
+    out.textBoxes[label]=await frame.evaluate(()=>window.__layoutSample?.()??[]);
     const bytes=await page.screenshot({type:"png",timeout:3500});
     out.shots[label]=bytes.toString("base64");
   };
@@ -78,7 +97,9 @@ async function test(browser, mode, actions){
   const cdp=mobile?await context.newCDPSession(page):null;
   const send=(type,points)=>cdp.send("Input.dispatchTouchEvent",{type,touchPoints:points});
   const advance=n=>frame.evaluate(t=>window.__labClock.advance(t),n);
+  let endpoint;
   const ptr=async(type,x,y)=>{
+    if(type!=="up")endpoint={x,y};
     const p={x:x*size.width/960,y:y*size.height/540};
     if(type==="move"){
       if(mobile)await send("touchMove",[p]);
@@ -94,6 +115,12 @@ async function test(browser, mode, actions){
       else await page.mouse.up();
     }
     await frame.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>r(1))));
+    const observed=await frame.evaluate(()=>window.__labClock.pointer);
+    if(!observed || observed.type!==(type==="down"?"down":"up") ||
+       Math.abs(observed.x-endpoint.x)>.001 || Math.abs(observed.y-endpoint.y)>.001){
+      out.driverErrors.push(mode+" pointer delivery mismatch");
+      throw Error("input calibration");
+    }
   };
   for(const [op,a,b,x,y,n] of actions){
     if(op==="wait")await advance(a);
@@ -136,7 +163,13 @@ async function test(browser, mode, actions){
   out.chromium=browser.version();
   try{
     for(const [mode,actions] of [["desktop",desktop],["touch",touch],["live",[]]]){
-      try{await test(browser,mode,actions);}catch(e){issue(mode+" "+e.message);break;}
+      try{await test(browser,mode,actions);}catch(e){
+        if(!out.issues.some(s=>s.startsWith(mode+" JS ")) &&
+           (e.name==="TimeoutError"||/Target closed|browser has been closed|context was destroyed|Protocol error/.test(e.message))){
+          out.driverErrors.push(mode+" browser unavailable");
+        }
+        issue(mode+" "+e.message);break;
+      }
     }
   }finally{await browser.close();}
   out.source_hash=crypto.createHash("sha256").update(files["game.js"]).digest("hex");

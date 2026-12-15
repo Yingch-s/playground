@@ -1,4 +1,4 @@
-"""Optional local-only browser measurement for the four released versions in a Compose installation."""
+"""Optional local-only browser measurement for archived released versions in a Compose installation."""
 import argparse
 import json
 from pathlib import Path
@@ -54,18 +54,26 @@ def main():
     parser.add_argument("output",type=Path)
     parser.add_argument("--port",type=int,default=3400)
     parser.add_argument("--repeats",type=int,default=5,choices=range(1,11))
+    parser.add_argument("--all",action="store_true",help="Also visit every archived example beyond the original four")
+    parser.add_argument("--check",action="store_true",help="Exit with failure if any page never became playable")
     args=parser.parse_args()
+    if args.all:
+        for path in sorted((Path(__file__).resolve().parents[1]/"api"/"examples").glob("*/manifest.json")):
+            manifest=json.loads(path.read_bytes())
+            GAMES[manifest["game"]]=manifest["version"]
     results=[]
     with sync_playwright() as pw:
         browser=pw.chromium.launch(channel="chrome",headless=True)
         for i in range(args.repeats):
             games=list(GAMES)
-            for game in games[i%4:]+games[:i%4]:
+            for game in games[i%len(games):]+games[:i%len(games)]:
                 for phone in (i%2==1,i%2==0):
                     results.append(attempt(browser,args.port,game,phone))
                     print(results[-1],flush=True)
         browser.close()
     args.output.write_text(json.dumps(results,indent=2)+"\n",encoding="utf8")
+    if args.check and any(row["ms"] is None for row in results):
+        raise SystemExit("A game did not load its expected files and ready event")
 
 
 if __name__=="__main__":

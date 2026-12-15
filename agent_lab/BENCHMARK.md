@@ -2,6 +2,35 @@
 
 [实测结果](../docs/benchmark/README.md) · [题集及独立操作序列](bench_cases.py) · [评分实现](bench_stats.py)
 
+## 冻结复测
+
+[对照报告](../docs/validation/README.md)保留原始实验、原脚本重放及两轮新的独立采样。只想核对判分时，下面的流程不发送模型请求。需要 Docker Compose 与本地 Python 3.12。首次构建镜像需要联网下载依赖。打分器和浏览器没有外网，也不需要数据库。请使用全新的项目名和导出目录。
+
+```sh
+docker compose -p pgreplay -f compose.yaml -f compose.replay.yaml build runner replay
+docker compose -p pgreplay -f compose.yaml -f compose.replay.yaml run -T --name pg-cases replay
+python -c "from pathlib import Path; Path('artifacts').mkdir(exist_ok=True)"
+docker cp pg-cases:/app/artifacts/replay ./artifacts/replay
+python agent_lab/bench_compare.py artifacts/replay artifacts/comparison
+```
+
+浏览器打开 `artifacts/comparison/report.html`。核对 [47 份输入](fixtures/games.json)、[原始成绩](../docs/benchmark/results.json)与导出文件的 SHA-256。程序按固定次序检查题目、修订号、脚本和内部路径，初稿和最终稿与原报告绑定。中间修订的摘要来自当时保存的评分文件。只读数据包包含游戏源码、必要的动作与分数、旧判定和摘要。执行代码只进入受限浏览器。
+
+对 B 轮的注释误拦截可单独复验。下面的命令使用原脚本，输出摘要和首次失败的断言。它不改写实验成绩。
+
+```sh
+docker compose -p pgreplay -f compose.yaml -f compose.replay.yaml run --rm -T replay python bench_check.py kiln --probe /frozen/kiln-comment.js.txt
+docker rm pg-cases
+docker compose -p pgreplay -f compose.yaml -f compose.replay.yaml down -v
+```
+
+最后两条清理命令仅用于上述临时项目。重新生成两轮时，按下文从头运行两次并分别用新批次名，均执行严格外测和隔帧诊断。假设导出的两个原始批次目录为 `artifacts/repeat-a` 和 `artifacts/repeat-b`，通过以下命令合并。两轮须使用相同题集、模型、并发度和引擎，不能重复传入同一份结果。每轮完整保留失败和缺失用量。
+
+```sh
+python agent_lab/bench_compare.py artifacts/replay artifacts/combined --samples artifacts/repeat-a artifacts/repeat-b
+python -m unittest discover -s agent_lab -p test_compare.py
+```
+
 ## 实验设计
 
 每道中文创意固定画布、操作、胜负和得分。点按、蓄力、拖动、键盘、滑动各四题。每题送出两次独立的生成任务，交替提交顺序，得到三种读数。
@@ -43,6 +72,22 @@ python -m unittest discover -s agent_lab -p test_benchmark.py
 ```
 
 打开 `artifacts/report-demo/report.html`。原始目录含未审核代码、截图和运行记录，留在本地。公开材料只选脱敏结果和经检查的截图。不同运行的模型采样、延迟和服务负载都会变化。题集指纹包含动作与断言，引擎摘要覆盖生成、编排、校验及运行时代码，未包含系统镜像。保留批次目录即可离线重算统计。历史勘误见实测报告，当前题集已包含更正。
+
+## 多 Worker 并发测试
+
+下面使用专用数据库、独立对象存储和固定的模型回复。启动三个进程同时调用实际的 Worker 认领、验证和保存逻辑。另用本地延迟回复测试取消后能否停止等待。脚本拒绝读取含有生成任务的数据库，也要求 Worker 不持有模型密钥。项目名须与常驻服务分开。
+
+```sh
+docker compose -p pgparallel -f compose.yaml -f compose.recovery.yaml up -d --build init runner
+docker compose -p pgparallel -f compose.yaml -f compose.recovery.yaml run --build --rm -T worker python concurrency_check.py
+docker compose -p pgparallel -f compose.yaml -f compose.recovery.yaml down -v
+```
+
+对已启动的普通站点，可使用安装了 Chrome 和 Playwright 的主机验证全部出厂游戏。每次新建未登录上下文，检查 manifest、入口和脚本响应及游戏的 ready 消息。测试仅覆盖页面就绪，操作和胜负在隔离浏览器中单独检查。
+
+```sh
+python agent_lab/bench_play.py visits.json --repeats 1 --all --check
+```
 
 ## 三项独立对照
 

@@ -12,7 +12,7 @@ from starlette.concurrency import run_in_threadpool
 
 from policy import flagged
 from auth import protect_mutations, require_user, session_hash
-from services import BUCKET, CONTENT_ORIGIN, connect, digest, read_object, store
+from services import cancel_active, BUCKET, CONTENT_ORIGIN, connect, digest, read_object, store
 
 router = APIRouter(prefix="/api", dependencies=[Depends(protect_mutations)])
 UPLOAD_LIMIT = 5 * 1024 * 1024
@@ -95,7 +95,7 @@ def enqueue(db,owner,data):
     db.execute("SELECT id FROM users WHERE id=%s FOR UPDATE", (owner,))
     if data.retry_of:
         original = db.execute("""SELECT * FROM generation_jobs WHERE id=%s AND owner_id=%s
-               AND status='failed' AND prompt=%s AND asset_id IS NOT DISTINCT FROM %s""",
+               AND status IN ('failed','cancelled') AND prompt=%s AND asset_id IS NOT DISTINCT FROM %s""",
                (data.retry_of,owner,data.prompt,data.asset_id)).fetchone()
         if not original or (data.base_job_id and data.base_job_id!=original["base_job_id"]):
             raise HTTPException(404,"未找到可重试任务。")
@@ -132,9 +132,23 @@ def enqueue(db,owner,data):
         (owner,data.request_id,data.prompt,data.asset_id,data.retry_of,data.base_job_id,data.is_edit)).fetchone()
 
 
+@router.post("/jobs/{job_id}/cancel")
+def cancel(job_id: UUID, user=Depends(require_user)):
+    with connect() as db:
+        result=cancel_active(db,job_id,user["id"])
+        if not result:
+            result=db.execute("SELECT id,status FROM generation_jobs WHERE id=%s AND owner_id=%s",
+                              (job_id,user["id"])).fetchone()
+            if not result:
+                raise HTTPException(404,"任务不存在。")
+            if result["status"]!="cancelled":
+                raise HTTPException(409,"任务已经结束。")
+        return result
+
+
 SUMMARY="""
     SELECT j.id,j.prompt,j.status,j.created_at,j.step,j.game_id,j.duration,j.tokens,j.version_id,
-           j.base_job_id,j.is_edit,j.retry_of,j.completed_at,v.metadata->>'title' AS title,
+           j.base_job_id,j.is_edit,j.retry_of,j.completed_at,j.queue_position,v.metadata->>'title' AS title,
            CASE WHEN v.quarantined THEN 'quarantined' WHEN g.status='withdrawn' THEN 'withdrawn'
            WHEN g.published_version_id=j.version_id THEN 'published' WHEN v.released_at IS NOT NULL
            THEN 'history' WHEN v.id IS NOT NULL THEN 'draft' END AS publication
@@ -156,7 +170,7 @@ def job(job_id: UUID,user=Depends(require_user)):
         item=db.execute(SUMMARY+" WHERE j.id=%s AND j.owner_id=%s",(job_id,user["id"])).fetchone()
         if not item:
             raise HTTPException(404,"任务不存在。")
-        item.update(db.execute("""SELECT j.started_at,j.events,j.asset_id,j.error,j.error_code,
+        item.update(db.execute("""SELECT j.started_at,j.events,j.asset_id,j.error,j.error_code,j.evidence->'visual' AS visual,
             v.metadata->>'description' AS description,v.metadata->>'controls' AS controls,
             v.metadata->'tags'->>0 AS tag,v.prefix,g.published_version_id,g.revision
             FROM generation_jobs j LEFT JOIN games g ON g.id=j.game_id

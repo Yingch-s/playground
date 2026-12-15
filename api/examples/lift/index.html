@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Playground</title>
+<style>
+*{margin:0;box-sizing:border-box}
+html,body,#game{height:100%;background:#070f22;overflow:hidden;touch-action:none;user-select:none}
+#game{display:grid;place-items:center}
+canvas{display:block;width:min(100vw,177.777778vh);height:auto;outline:0;cursor:pointer}
+</style>
+<script src="phaser.min.js" defer></script>
+<script src="game.js" defer></script>
+<script src="runtime.js" defer></script>
+</head>
+<body><main id="game" aria-label="游戏区域"></main></body>
+</html>

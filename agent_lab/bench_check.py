@@ -1,9 +1,10 @@
 """Hold-out grading. No prompts, model access, DB or application server needed."""
 import argparse
 import time
+from pathlib import Path
 
 from bench_cases import CASES
-from bench_stats import paced
+from bench_stats import outcome, paced
 from benchmark import manifest, trial_folder
 from cases import PROBES, TOUCH
 from gateway import LabError
@@ -78,7 +79,19 @@ def main():
     p.add_argument("name")
     p.add_argument("--follow",action="store_true")
     p.add_argument("--paced",action="store_true",help="secondary replay for discrete inputs")
+    p.add_argument("--probe",type=Path,help="Run the named case once on a fixed script, outside all scored runs")
     args=p.parse_args()
+    if args.probe:
+        case=next((c for c in CASES if c.name==args.name),None)
+        if not case or args.follow or args.paced:
+            p.error("Use an existing case without follow or paced")
+        source=args.probe.read_bytes().decode()
+        from tempfile import TemporaryDirectory
+        with TemporaryDirectory(dir=trial_folder("probe").parents[1]) as directory:
+            grade(Path(directory),case,"direct",0,source)
+            report=read(Path(directory)/case.name/"direct"/"judge"/"0"/"result.json")
+            print(report["source_hash"],report["verdict"],outcome(report),flush=True)
+        return
     root=trial_folder(args.name)
     while remaining:=poll(root,args.paced):
         if not args.follow or (root/"pause").exists():

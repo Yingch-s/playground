@@ -1,0 +1,314 @@
+function createGame() {
+  let phase = 'ready', score = 0, source = '', chargeFrames = 0;
+  let frame = 0, firedAt = -1000, result = null;
+  const W = 960, H = 540;
+  const mint = '#a9dfbf', cream = '#f6dfaf', ink = '#2b1515';
+  const mx = 635, my = 276, mw = 244;
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  function step(dt) {
+    frame++;
+    if (source) chargeFrames++;
+  }
+
+  function event(e) {
+    const pointer = e.type === 'down' || e.type === 'up';
+    const space = e.code === 'Space' && (e.type === 'keydown' || e.type === 'keyup');
+    if (!pointer && !space) return;
+    const key = pointer ? 'pointer' : 'space';
+    if (e.type === 'down' || e.type === 'keydown') {
+      if (source || (space && e.repeat)) return;
+      source = key;
+      chargeFrames = 0;
+      result = null;
+      phase = 'playing';
+    } else if (source === key) {
+      source = '';
+      const good = chargeFrames >= 30 && chargeFrames <= 60;
+      result = good ? 'success' : 'failure';
+      if (good) score++;
+      firedAt = frame;
+    }
+  }
+
+  function state() {
+    return { phase, score, holding: source !== '', chargeFrames, result };
+  }
+
+  function draw(c) {
+    const t = frame / 60;
+    const age = frame - firedAt;
+    const holding = source !== '';
+    const good = result === 'success';
+    const heat = holding ? clamp(chargeFrames / 65, 0, 1) : 0;
+    const flash = result ? Math.max(0, 1 - age / 60) : 0;
+
+    function grad(x, y, u, v, stops) {
+      const g = c.createLinearGradient(x, y, u, v);
+      for (const [p, color] of stops) g.addColorStop(p, color);
+      return g;
+    }
+    function halo(x, y, radius, color) {
+      const g = c.createRadialGradient(x, y, 0, x, y, radius);
+      g.addColorStop(0, color);
+      g.addColorStop(1, 'transparent');
+      c.fillStyle = g;
+      c.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+    }
+    function shape(color, trace, stroke, width = 1) {
+      c.beginPath();
+      trace();
+      if (color) {
+        c.closePath();
+        c.fillStyle = color;
+        c.fill();
+      }
+      if (stroke) {
+        c.strokeStyle = stroke;
+        c.lineWidth = width;
+        c.stroke();
+      }
+    }
+    function box(x, y, w, h, r, color, stroke) {
+      shape(color, () => c.roundRect(x, y, w, h, r), stroke);
+    }
+    function oval(x, y, a, b, color) {
+      shape(color, () => c.ellipse(x, y, a, b, 0, 0, Math.PI * 2));
+    }
+    function line(x, y, u, v, color, width = 1) {
+      shape(null, () => { c.moveTo(x, y); c.lineTo(u, v); }, color, width);
+    }
+    function text(str, x, y, size, color, align = 'left', weight = 700) {
+      c.font = `${weight} ${size}px sans-serif`;
+      c.textAlign = align;
+      c.textBaseline = 'middle';
+      c.fillStyle = color;
+      c.fillText(str, x, y);
+    }
+
+    c.fillStyle = grad(0, 0, 0, H, [[0,'#24191e'],[.57,'#51302b'],[1,'#1b151b']]);
+    c.fillRect(0, 0, W, H);
+    halo(334, 332, 400, '#be593c80');
+
+    // A round workshop window looks out on the distant hills.
+    c.save();
+    c.beginPath();
+    c.arc(159, 193, 91, 0, Math.PI * 2);
+    c.clip();
+    c.fillStyle = grad(0, 100, 0, 280, [[0,'#644e55'],[1,'#b9795c']]);
+    c.fillRect(65, 100, 190, 190);
+    oval(177, 155, 27, 27, '#eac292');
+    shape('#594049', () => {
+      c.moveTo(60, 224); c.quadraticCurveTo(106, 172, 133, 191);
+      c.quadraticCurveTo(170, 227, 203, 193); c.lineTo(254, 170);
+      c.lineTo(260, 290); c.lineTo(60, 290);
+    });
+    shape('#3a3039', () => {
+      c.moveTo(60, 228); c.quadraticCurveTo(114, 211, 139, 234);
+      c.quadraticCurveTo(171, 257, 256, 217); c.lineTo(260, 290); c.lineTo(60, 290);
+    });
+    line(159, 100, 159, 286, '#39272a', 6);
+    line(65, 193, 254, 193, '#39272a', 6);
+    c.restore();
+    shape(null, () => c.arc(159, 193, 94, 0, Math.PI * 2), '#2e2026', 8);
+    shape(null, () => c.arc(159, 193, 100, 0, Math.PI * 2), '#ad74614d', 2);
+
+    shape('#292027', () => {
+      c.moveTo(0, 435); c.lineTo(960, 424); c.lineTo(960, H); c.lineTo(0, H);
+    });
+    for (let i = 0; i < 5; i++) line(0, 444 + i * i * 5.8, 960, 433 + i * i * 5.8, '#b4785b24');
+    for (let i = 0; i < 11; i++) line(480 + (i - 5) * 47, 432, 480 + (i - 5) * 165, 540, '#160f196b');
+    oval(344, 477, 235, 30, '#120d13aa');
+
+    // Brick kiln, in cross section.
+    function shell() {
+      c.moveTo(193, 445); c.lineTo(193, 319);
+      c.bezierCurveTo(193, 230, 242, 184, 303, 173);
+      c.lineTo(303, 122); c.quadraticCurveTo(303, 110, 315, 110);
+      c.lineTo(373, 110); c.quadraticCurveTo(385, 110, 385, 122);
+      c.lineTo(385, 174);
+      c.bezierCurveTo(459, 192, 506, 243, 506, 322);
+      c.lineTo(506, 445); c.closePath();
+    }
+    shape(grad(195, 140, 500, 461, [[0,'#d08a64'],[.40,'#a05342'],[.75,'#743934'],[1,'#45292c']]), shell, '#30191c', 7);
+    c.save();
+    c.beginPath(); shell(); c.clip();
+    for (let row = 0; row < 10; row++) {
+      const y = 133 + row * 34;
+      shape(null, () => {
+        c.moveTo(187, y); c.quadraticCurveTo(350, y - 13, 516, y);
+      }, '#401e2380', 2);
+      for (let j = 0; j < 6; j++) {
+        const x = 186 + j * 64 + (row % 2) * 32;
+        const f = (x - 187) / 329;
+        const yy = y - 26 * f * (1 - f);
+        line(x, yy, x, yy + 34, '#401e2380', 2);
+        line(x + 5, yy + 3, x + 37, yy + 2, '#e4a07a40');
+      }
+    }
+    c.restore();
+    box(289, 105, 109, 20, 6, '#9d5647', '#4c2a2d');
+    line(301, 109, 386, 109, '#db9873', 2);
+
+    function arch(w, top, foot) {
+      c.moveTo(349 - w, foot); c.lineTo(349 - w, 326);
+      c.bezierCurveTo(349 - w, top + 40, 297, top, 349, top);
+      c.bezierCurveTo(401, top, 349 + w, top + 40, 349 + w, 326);
+      c.lineTo(349 + w, foot); c.closePath();
+    }
+    shape(grad(222, 215, 481, 443, [[0,'#edaa77'],[.5,'#b76b4d'],[1,'#703a31']]), () => arch(125, 194, 444), '#57302b', 2);
+    for (let i = 0; i <= 10; i++) {
+      const a = Math.PI * i / 10;
+      line(349 + Math.cos(a) * 123, 326 - Math.sin(a) * 131,
+           349 + Math.cos(a) * 99, 326 - Math.sin(a) * 108, '#704034', 2);
+    }
+    for (const x of [224, 451]) for (const y of [354, 388, 421]) line(x, y, x + 23, y, '#704034', 2);
+    shape('#251418', () => arch(102, 217, 443), '#66362e', 4);
+
+    c.save();
+    c.beginPath(); arch(100, 219, 441); c.clip();
+    halo(350, 402, 166, holding ? `rgba(255,112,44,${.43 + heat * .51})` : '#db56366b');
+    if (good && flash) halo(349, 346, 129, `rgba(134,240,172,${flash * .44})`);
+    for (let i = 0; i < 9; i++) {
+      const x = 266 + i * 21;
+      const a = i * 2.16 + t * (2.5 + heat * 3);
+      const tip = 419 - (16 + heat * 48) * (.8 + .43 * Math.sin(a));
+      const lean = 12 * Math.sin(a * .81);
+      shape(grad(x, tip, x, 442, [[0,'#fcad5c00'],[.38,'#f4783a'],[1,'#9d342a']]), () => {
+        c.moveTo(x - 18, 442);
+        c.bezierCurveTo(x - 28, tip + 30, x + lean + 14, tip + 22, x + lean, tip);
+        c.bezierCurveTo(x + lean + 26, tip + 15, x + 8, 425, x + 19, 442);
+      });
+    }
+    for (let i = 0; i < 22; i++) {
+      const f = (frame * (.0028 + i % 4 * .0006) + i * .38197) % 1;
+      const x = 262 + i * 43 % 173 + Math.sin(t * 1.7 + i) * 10;
+      const y = 425 - f * (132 + 40 * heat);
+      c.globalAlpha = Math.sin(f * Math.PI) * (.36 + heat * .6);
+      oval(x, y, 1 + i % 3 * .65, 1.3, '#ffc77a');
+    }
+    c.globalAlpha = 1;
+
+    // The pot's silhouette and incised wave decoration.
+    oval(349, 406, 85, 12, '#240f16a8');
+    box(272, 400, 154, 13, 5, '#563338', '#cf8060');
+    const fired = good && !holding;
+    const glaze = fired || !holding ? '#8cc6a7' : heat > .87 ? '#df9363' : '#c4bc87';
+    function pot() {
+      c.moveTo(324, 304);
+      c.quadraticCurveTo(327, 323, 312, 334);
+      c.bezierCurveTo(279, 357, 298, 388, 326, 397);
+      c.lineTo(372, 397);
+      c.bezierCurveTo(400, 388, 419, 357, 386, 334);
+      c.quadraticCurveTo(371, 323, 374, 304);
+    }
+    shape(grad(289, 335, 407, 365, [[0,'#314a45'],[.33,glaze],[.56,glaze],[1,'#2e4844']]), pot, '#273c3a', 2);
+    c.save();
+    c.beginPath(); pot(); c.clip();
+    for (let j = 0; j < 3; j++) {
+      shape(null, () => {
+        c.moveTo(289, 354 + j * 9);
+        for (let i = 0; i < 5; i++) {
+          const x = 289 + i * 24, y = 354 + j * 9;
+          c.quadraticCurveTo(x + 8, y - 14, x + 24, y);
+        }
+      }, '#23494368', 1.7);
+    }
+    shape(null, () => {
+      c.moveTo(316, 346); c.quadraticCurveTo(304, 360, 314, 376);
+    }, '#f1edbd8c', 3);
+    c.restore();
+    box(326, 392, 46, 9, 3, '#476c60', '#2d4942');
+    oval(349, 304, 28, 7, glaze);
+    oval(349, 303, 22, 3.6, '#2d433b');
+    if (fired && flash) {
+      for (let i = 0; i < 9; i++) {
+        const a = i * 2.3999, r = 49 + age * 1.13;
+        const x = 349 + Math.cos(a) * r, y = 350 + Math.sin(a) * r * .78;
+        const s = 5 * flash + 1;
+        c.globalAlpha = flash;
+        shape('#d5ffcc', () => {
+          c.moveTo(x, y - s); c.lineTo(x + s * .45, y);
+          c.lineTo(x, y + s); c.lineTo(x - s * .45, y);
+        });
+      }
+      c.globalAlpha = 1;
+    }
+    c.restore();
+
+    box(178, 441, 343, 20, 5, '#633a36', '#331e23');
+    line(187, 445, 512, 445, '#ce8d65aa', 2);
+    box(167, 460, 365, 13, 4, '#4b2c2d', '#26191e');
+    // Stacked split wood in the foreground.
+    for (let i = 0; i < 4; i++) {
+      const x = 46 + i * 20, y = 467 - (i % 2) * 15;
+      shape('#543233', () => {
+        c.moveTo(x - 16, y - 9); c.lineTo(x + 41, y - 27);
+        c.lineTo(x + 55, y - 16); c.lineTo(x + 53, y - 3);
+        c.lineTo(x - 12, y + 10);
+      }, '#2f1c21', 2);
+      shape('#ae7351', () => {
+        c.moveTo(x - 16, y - 9); c.lineTo(x - 1, y - 12); c.lineTo(x + 5, y + 3);
+        c.lineTo(x - 12, y + 10);
+      });
+      line(x - 9, y - 5, x - 5, y + 3, '#694032', 2);
+      line(x + 8, y - 8, x + 46, y - 18, '#a368545f');
+    }
+
+    // Title seal and a kiln log that doubles as the control panel.
+    box(43, 33, 42, 44, 6, '#ae4e40', '#e0a078');
+    shape(null, () => {
+      c.moveTo(54, 64);
+      c.quadraticCurveTo(50, 58, 60, 49);
+      c.quadraticCurveTo(65, 45, 64, 41);
+      c.quadraticCurveTo(78, 52, 74, 63);
+      c.quadraticCurveTo(67, 73, 54, 64);
+      c.moveTo(63, 65); c.quadraticCurveTo(60, 60, 68, 55);
+    }, cream, 1.8);
+    text('陶窑', 97, 57, 38, cream);
+
+    box(591, 47, 333, 454, 18, '#150d176e');
+    box(585, 40, 332, 454, 18,
+      grad(588, 40, 902, 500, [[0,'#3e2829'],[1,'#251c23']]), '#b3815a');
+    box(595, 50, 312, 434, 12, null, '#eeb78330');
+    for (const x of [604, 898]) for (const y of [59, 475]) oval(x, y, 2, 2, '#c48c66');
+
+    text('青瓷烧制', 621, 83, 28, cream);
+    text('得分', 621, 127, 24, '#d5a98a');
+    text(String(score), 880, 126, 37, mint, 'right');
+    line(620, 153, 881, 153, '#d6a37450');
+    text('火候刻度', 621, 183, 25, cream);
+    text('30–60 帧', 880, 183, 24, mint, 'right');
+    text('按住蓄力 · 松手出窑', 751, 223, 24, cream, 'center');
+
+    box(mx - 5, my - 5, mw + 10, 25, 7, '#180f18', '#bd8b6855');
+    box(mx, my, mw, 15, 4, '#62433c');
+    c.fillStyle = grad(mx, my, mx + mw, my, [[0,'#619d82'],[1,'#a6db9c']]);
+    c.fillRect(mx + mw / 3, my, mw / 3, 15);
+    for (let i = 0; i <= 18; i++) {
+      const x = mx + mw * i / 18;
+      const major = i % 6 === 0;
+      line(x, my + 20, x, my + (major ? 32 : 26), major ? cream : '#c39c7580');
+      if (major) text(String(i * 5), x, my + 48, 18, i === 6 || i === 12 ? mint : '#d4b498', 'center');
+    }
+    const marker = mx + mw * clamp(chargeFrames / 90, 0, 1);
+    const target = chargeFrames >= 30 && chargeFrames <= 60;
+    const accent = target ? mint : chargeFrames > 60 ? '#ff9976' : cream;
+    shape(accent, () => {
+      c.moveTo(marker - 7, my - 13); c.lineTo(marker + 7, my - 13);
+      c.lineTo(marker, my - 4);
+    });
+    line(marker, my - 4, marker, my + 17, accent, 2);
+
+    const tone = result ? (good ? mint : '#ffac89') : holding ? accent : cream;
+    box(618, 357, 266, 92, 9, good ? '#294137' : '#20171ee8', tone);
+    const label = holding ? (target ? '火候正好' : chargeFrames > 60 ? '火候过旺' : '正在升温')
+      : result ? (good ? '青瓷出窑  +1' : chargeFrames < 30 ? '火候不足  +0' : '烧过火了  +0')
+      : '开窑试火';
+    text(label, 751, 386, 28, tone, 'center');
+    const detail = holding || result ? `${chargeFrames} 帧` : '按住任意处或空格';
+    text(detail, 751, 424, 24, '#dfbea4', 'center', 500);
+  }
+
+  return { step, draw, event, state };
+}

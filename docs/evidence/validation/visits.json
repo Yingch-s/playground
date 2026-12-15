@@ -1,0 +1,92 @@
+[
+  {
+    "profile": "desktop",
+    "version": "1df5783f1ed761830613",
+    "ms": 1637
+  },
+  {
+    "profile": "mobile",
+    "version": "1df5783f1ed761830613",
+    "ms": 1444
+  },
+  {
+    "profile": "desktop",
+    "version": "8ba9ec61a0867940cec1",
+    "ms": 1079
+  },
+  {
+    "profile": "mobile",
+    "version": "8ba9ec61a0867940cec1",
+    "ms": 1108
+  },
+  {
+    "profile": "desktop",
+    "version": "dd898e98111ce142b98c",
+    "ms": 1195
+  },
+  {
+    "profile": "mobile",
+    "version": "dd898e98111ce142b98c",
+    "ms": 1170
+  },
+  {
+    "profile": "desktop",
+    "version": "8c9250a091cec1bfd5a5",
+    "ms": 1095
+  },
+  {
+    "profile": "mobile",
+    "version": "8c9250a091cec1bfd5a5",
+    "ms": 1081
+  },
+  {
+    "profile": "desktop",
+    "version": "536c0a02ed90dbbbe436",
+    "ms": 1052
+  },
+  {
+    "profile": "mobile",
+    "version": "536c0a02ed90dbbbe436",
+    "ms": 1049
+  },
+  {
+    "profile": "desktop",
+    "version": "d7e0535c04a3d4e8c0e8",
+    "ms": 1018
+  },
+  {
+    "profile": "mobile",
+    "version": "d7e0535c04a3d4e8c0e8",
+    "ms": 1024
+  },
+  {
+    "profile": "desktop",
+    "version": "c4ec4cc3031fb436b4a7",
+    "ms": 1090
+  },
+  {
+    "profile": "mobile",
+    "version": "c4ec4cc3031fb436b4a7",
+    "ms": 1074
+  },
+  {
+    "profile": "desktop",
+    "version": "c1283f5fef9b3d4caa8f",
+    "ms": 1112
+  },
+  {
+    "profile": "mobile",
+    "version": "c1283f5fef9b3d4caa8f",
+    "ms": 1109
+  },
+  {
+    "profile": "desktop",
+    "version": "f33b61d0b77dc4d79b38",
+    "ms": 1091
+  },
+  {
+    "profile": "mobile",
+    "version": "f33b61d0b77dc4d79b38",
+    "ms": 1072
+  }
+]

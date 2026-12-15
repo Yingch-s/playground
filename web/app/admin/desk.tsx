@@ -18,7 +18,7 @@ type FileCheck={files:{name:string;size:number;hash:string;state:string}[];cover
 const tabs=["生成任务","游戏与文件","内容举报","操作记录"];
 const actions:Record<string,string>={retry:"重试任务",keep:"核实后保留",quarantine:"隔离版本",release:"解除隔离",
   withdraw:"下架游戏",restore:"重新上架",metadata:"编辑信息",role:"角色变更"};
-const states:Record<string,string>={running:"生成中",pending:"排队中",succeeded:"已完成",failed:"失败",
+const states:Record<string,string>={running:"生成中",pending:"排队中",succeeded:"已完成",failed:"失败",cancelled:"已取消",
   ok:"正常",missing:"缺失",damaged:"损坏",unavailable:"读取失败"};
 const date=(s:string)=>new Date(s).toLocaleString("zh-CN",{hour12:false});
 const short=(s?:string)=>s?.slice(0,8)??"—";

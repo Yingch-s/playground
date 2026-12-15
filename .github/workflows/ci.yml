@@ -1,0 +1,51 @@
+name: Playground checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      COMPOSE_PROJECT_NAME: playground-ci
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and initialize services without model credentials
+        run: |
+          python3 -m unittest discover -s agent_lab -p test_compare.py
+          docker compose config --quiet
+          docker compose up -d --build --wait --wait-timeout 180
+          docker compose exec -T worker python -c "import os; assert not os.getenv('PLAYGROUND_MODEL_API_KEY')"
+      - name: Check accounts, release integrity, agent graph and isolated Chromium
+        run: |
+          docker compose exec -T api python -m unittest -v test_auth
+          docker compose exec -T content python -m unittest -v test_contract
+          docker compose exec -T worker python -m unittest -v test_lab test_engine test_browser test_benchmark test_review
+      - name: Run published games in Chrome on desktop and phone viewports
+        run: |
+          python3 -m venv "$RUNNER_TEMP/visitor"
+          source "$RUNNER_TEMP/visitor/bin/activate"
+          python -m pip install playwright==1.60.0
+          python agent_lab/bench_play.py "$RUNNER_TEMP/visits.json" --all --repeats 1 --check
+      - name: Race workers with a fresh database and fixed model replies
+        run: |
+          race=(docker compose -p playground-ci-race -f compose.yaml -f compose.recovery.yaml)
+          "${race[@]}" up -d --build init runner
+          "${race[@]}" run --build --rm -T worker python concurrency_check.py
+      - name: List service state on failure
+        if: failure()
+        run: docker compose ps -a
+      - name: Remove disposable projects
+        if: always()
+        run: |
+          docker compose -p playground-ci-race -f compose.yaml -f compose.recovery.yaml down -v
+          docker compose down -v

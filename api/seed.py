@@ -57,7 +57,7 @@ def prepare_bucket(client):
 def examples():
     yield GAME, {"title":"云端邮差","author":"阿澈","description":"驾驶小飞机穿越浮空岛，把信件送往云海彼端。",
                  "tags":["冒险","飞行"],"controls":"按 ↑ ↓ 或上下拖动飞机，收集 10 封信。避开雷云，撞到 3 次就会返航。飞行时点 Ⅱ 或按空格暂停。"}, bundle()
-    for name in ("moon-garden","star-post","moon-bay"):
+    for name in ("moon-garden","star-post","moon-bay","reef","river","grove","kite","lift"):
         folder = BASE/"examples"/name
         details = json.loads((folder/"details.json").read_text("utf8"))
         data = {"manifest.json": (folder/"manifest.json").read_bytes()}

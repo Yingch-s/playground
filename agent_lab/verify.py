@@ -14,6 +14,7 @@ from PIL import Image
 
 from cases import probes
 from gateway import ROOT, LabError
+from visual import inspect_frame, review
 
 PROFILE = ROOT.parent / "artifacts" / "lab-seccomp.json"
 PROFILE_HASH = "cc3e61cabda6bbc1e53e54d27ba4d55a9d3be829b6dd1a596f4a7b31b1cc7849"
@@ -104,6 +105,17 @@ def sandbox(payload, *, review=False):
 def validate(case, path, source, spec=None, *, sprite=None):
     summary = {"source_hash": sha(source.encode()), "verdict": "blocked", "issues": []}
     denied = DENY.search(source)
+    if denied and ("//" in source or "/*" in source):
+        # Only a successful parse can discard comments. Still inspect strings and all executable code.
+        try:
+            scan=sandbox({"scan":source})
+        except LabError as exc:
+            summary.update(verdict="runner_failure",category="environment",issues=[str(exc)])
+            return summary
+        if scan.get("source_hash")!=summary["source_hash"]:
+            raise LabError("runner_digest_mismatch")
+        if isinstance(scan.get("code"),str):
+            denied=DENY.search(scan["code"])
     if denied:
         summary["issues"].append("prohibited API: "+denied[0])
         return summary
@@ -112,11 +124,19 @@ def validate(case, path, source, spec=None, *, sprite=None):
         return summary
     files = bundle(source, sprite)
     desktop, touch = probes(case, spec)
-    report = sandbox({"files": files, "desktop": desktop, "touch": touch})
+    # A failed browser transport is not evidence that the candidate needs rewriting.
+    try:
+        report = sandbox({"files": files, "desktop": desktop, "touch": touch})
+    except LabError as exc:
+        if str(exc) not in {"isolated_runner_failed","browser_timeout","runner_response_limit"}:
+            raise
+        summary.update(verdict="runner_failure",issues=[str(exc)],category="environment")
+        return summary
     if report["source_hash"] != summary["source_hash"]:
         raise LabError("runner_digest_mismatch")
     summary["bundle_hash"] = package_digest(files)
     images = report.pop("shots")
+    boxes = report.pop("textBoxes",{})
     summary.update(report)
     issues = summary["issues"]
     if sprite and ("assets/player.png" not in report["resources"] or not report.get("spriteDrawn")):
@@ -126,7 +146,7 @@ def validate(case, path, source, spec=None, *, sprite=None):
         issues.append("missing browser evidence")
     if not {"index.html","runtime.js","game.js","phaser.min.js"}.issubset(report["resources"]):
         issues.append("incomplete resource load")
-    stats = {}
+    stats, layout = {}, {}
     for label in labels:
         if label not in images:
             continue
@@ -136,6 +156,7 @@ def validate(case, path, source, spec=None, *, sprite=None):
                 raise LabError("unexpected_image")
             colors = im.getcolors(1_000_000)
             total = im.width*im.height
+            layout[label] = inspect_frame(im, boxes.get(label, []))
             stats[label] = {"colors":len(colors), "dominant_pct":round(max(n for n,_ in colors)*100/total,1),
                             "sha256":sha(data)}
         if len(colors) < 10 or stats[label]["dominant_pct"] > 98:
@@ -150,5 +171,14 @@ def validate(case, path, source, spec=None, *, sprite=None):
             pos["start"] < pos["coasting"] < pos["win"] and pos["short"] < pos["win"] < pos["long"]):
             issues.append("boatX must show momentum and three distinct stopping positions")
     summary["frames"] = stats
-    summary["verdict"] = "blocked" if "forbidden network" in issues else "fixable" if issues else "pass"
+    summary["visual"] = review(layout)
+    if "forbidden network" in issues:
+        summary.update(verdict="blocked", category="policy")
+    elif report.get("driverErrors"):
+        summary.update(verdict="runner_failure", category="environment")
+        issues[:0] = report["driverErrors"]
+    elif issues:
+        summary.update(verdict="fixable", category="candidate")
+    else:
+        summary.update(verdict="pass", category="ok")
     return summary

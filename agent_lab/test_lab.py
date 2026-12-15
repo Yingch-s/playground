@@ -24,6 +24,46 @@ class Checks(unittest.TestCase):
         with self.assertRaises(LabError):
             decode(b"data: [DONE]\n\n","text/event-stream")
 
+    def test_cancel_during_response(self):
+        import threading
+        from http.server import BaseHTTPRequestHandler, HTTPServer
+        from urllib.parse import urlsplit
+
+        started,finish=threading.Event(),threading.Event()
+        class Waiting(BaseHTTPRequestHandler):
+            def do_POST(self):
+                self.rfile.read(int(self.headers["Content-Length"]))
+                started.set()
+                finish.wait(8)
+
+        with HTTPServer(("127.0.0.1",0),Waiting) as server:
+            url=urlsplit(f"http://127.0.0.1:{server.server_port}/v1")
+            with patch("gateway.credentials",return_value=(url,"test","no-credential")):
+                client=Responses(None)
+            errors=[]
+            def request():
+                try:
+                    client.ask("plan","",{})
+                except LabError as exc:
+                    errors.append(str(exc))
+            reader=threading.Thread(target=request)
+            listener=threading.Thread(target=server.handle_request,daemon=True)
+            listener.start()
+            reader.start()
+            try:
+                self.assertTrue(started.wait(4))
+                client.interrupt()
+                reader.join(2)
+                self.assertFalse(reader.is_alive())
+                self.assertEqual(len(errors),1)
+                with self.assertRaisesRegex(LabError,"lease_lost"):
+                    client.ask("plan","",{})
+                self.assertEqual(len(client.usage),1)
+            finally:
+                finish.set()
+                listener.join(2)
+                reader.join(2)
+
     @patch("gateway.time.sleep")
     def test_transient_and_permanent_failures(self,sleep):
         with patch("gateway.credentials",return_value=(None,"test","no-credential")):

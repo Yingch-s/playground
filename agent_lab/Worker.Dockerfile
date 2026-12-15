@@ -12,6 +12,7 @@ COPY --from=engine /engine/node_modules/phaser/dist/phaser.min.js /app/api/engin
 COPY --from=engine /engine/node_modules/phaser/LICENSE.md /app/api/engine/node_modules/phaser/
 COPY api/services.py api/policy.py ./
 COPY agent_lab/runtime ./runtime
+COPY agent_lab/sandbox/runner.cjs agent_lab/sandbox/observe.cjs agent_lab/sandbox/package-lock.json ./sandbox/
 COPY agent_lab/*.py ./
 USER 1000:1000
 CMD ["python","worker.py"]

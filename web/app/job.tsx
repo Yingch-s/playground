@@ -6,23 +6,27 @@ import {send, RequestError, errorMessage} from "./client-api";
 import {Icon} from "./shared";
 
 export const steps:Record<string,string> = {
-  resume:"恢复进度",review:"确定验收规则",edit:"修改游戏代码",
+  cancelled:"任务已取消",visual:"视觉评审",resume:"恢复进度",review:"确定验收规则",edit:"修改游戏代码",
   backoff:"自动重试",reuse:"复用游戏包",queued:"等待开始",asset:"读取图片",planner:"策划玩法",implement:"编写游戏",package:"组装游戏包",
   verify:"浏览器试玩",repair:"修复游戏",accept:"确认结果",fail:"检查结果",upload:"保存版本",done:"生成完成"
 };
 type Item = {
-  id:string; prompt:string; created_at:string; status:"pending"|"running"|"failed"|"succeeded";
+  id:string; prompt:string; created_at:string; queue_position:number|null; status:"cancelled"|"pending"|"running"|"failed"|"succeeded";
   step:string; game_id:string; title:string; publication:"draft"|"history"|"quarantined"|"published"|"withdrawn"|null;
   version_id:string|null; duration:number; tokens:number|null;
 };
+type VisualReport = {status:"clear"|"review"|"unmeasured";frames:number;texts:number;
+  findings:{kind:string;frame:string;message:string;bounds:number[]}[]};
 type Job = Item & {
+  visual:VisualReport|null;
   is_edit:boolean; conversation:Pick<Item,"id"|"prompt"|"version_id"|"status">[];
   history:Item[]; base_job_id:string|null; published_version_id:string|null; prefix:string;
   revision:number; tag:string; asset_id:string|null; retry_of:string|null; version_id:string; description:string; controls:string;
   error:string|null; error_code:string|null; events:{step:string;message:string;revision:number;ms:number;tokens:number}[];
 };
 const running = (item:Item)=>item.status==="running" || item.status==="pending";
-const label = (item:Item)=>running(item)?steps[item.step]:item.status==="failed"?"生成失败":
+const label = (item:Item)=>item.status==="pending"&&item.queue_position?"排队第 "+item.queue_position+" 位":
+  item.status==="cancelled"?"已取消":running(item)?steps[item.step]:item.status==="failed"?"生成失败":
   item.publication==="published"?"已发布":item.publication==="withdrawn"?"已下架":
     item.publication==="quarantined"?"已隔离":item.publication==="history"?"历史版本":"待发布";
 export const duration=(seconds:number)=>seconds>=60?Math.floor(seconds/60)+" 分 "+seconds%60+" 秒":seconds+" 秒";
@@ -253,6 +257,39 @@ function ContinueEdit({job}:{job:Job}) {
   </form>;
 }
 
+function Review({report}:{report:VisualReport}) {
+  const labels:Record<string,string>={live:"实时试玩",start:"开场",win:"通关",loss:"失败",reset:"重玩",
+    touch:"触屏通关",touch_loss:"触屏失败",touch_start:"触屏开场",touch_reset:"触屏重玩"};
+  const count=report.findings.length;
+  return <details className="visualReview" open={count>0}>
+    <summary>视觉评审 · {count?count+" 项建议":report.texts?"未发现文字问题":"未检测到文字"}</summary>
+    {report.findings.map(({kind,message,frame,bounds})=>
+      <p key={kind}>{message}<small>{labels[frame]||frame} · 左上角 ({bounds[0]}, {bounds[1]})</small></p>)}
+    <small>已抽查 {report.frames} 帧，坐标基于 960 × 540 画布。仅检查文字显示，建议在手机上再试玩一次。</small>
+  </details>;
+}
+
+function Cancel({id}:{id:string}) {
+  const [confirming,confirm]=useState(false);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");
+  async function stop() {
+    setBusy(true);
+    try {
+      await send("jobs/"+id+"/cancel",{});
+      location.reload();
+    } catch(err) {
+      if (err instanceof RequestError && err.status===409) location.reload();
+      else {setError(explain(err)); setBusy(false);}
+    }
+  }
+  return <div className="cancelJob">{confirming?<><p>取消后不会保存新版本。已发出的模型请求仍可能产生用量。</p>
+    <div className="row"><button className="linebtn" disabled={busy} onClick={()=>confirm(false)}>继续等待</button>
+      <button className="linebtn" disabled={busy} onClick={stop}>{busy?"取消中…":"确认取消"}</button></div></>:
+    <button className="linebtn" onClick={()=>confirm(true)}>取消任务</button>}
+    {error&&<p className="formError" role="alert">{error}</p>}</div>;
+}
+
 export function JobView({id}:{id:string}) {
   const {data:job,error}=useJobs<Job>("jobs/"+id);
   const [busy,setBusy]=useState(false);
@@ -289,6 +326,8 @@ export function JobView({id}:{id:string}) {
         {playable && <div className="reply">
           <Icon name="sparkle" size={16}/> {job.is_edit?job.events.find(e=>e.step==="edit")?.message||"修改已完成":"游戏已生成"}，已通过试玩验证。
         </div>}
+        {running(job)&&<Cancel id={id}/>}
+        {playable && job.visual && <Review report={job.visual}/>}
         {playable && <ContinueEdit job={job}/>}
         {job.base_job_id && <a className="back" href={jobUrl(job.base_job_id)}>来源版本 <Icon name="right" size={14}/></a>}
         {job.retry_of && <a className="back" href={jobUrl(job.retry_of)}>查看上次任务</a>}
@@ -309,8 +348,10 @@ export function JobView({id}:{id:string}) {
       <div className="tryGame vstack">
         {playable ? <Compare job={job}/> : running(job) && job.is_edit && job.base_job_id ? <><small role="status">修改期间可继续试玩原版 · {steps[job.step]}</small><EarlierPreview id={job.base_job_id}/></> :
           <div className="stage waiting"><div className="over">
-            {running(job) ? <><div className="spinner"/><h3>{job.status==="pending"?"正在排队":"正在"+steps[job.step]}</h3>
+            {running(job) ? <><div className="spinner"/><h3>{job.status==="pending"?label(job):"正在"+steps[job.step]}</h3>
               <small>可以离开页面，稍后从「作品」继续查看。</small></>
+            : job.status==="cancelled" ? <><h3>已取消生成</h3><p>{failure||"本次任务没有保存新版本。"}</p>
+              <button className="primary" disabled={busy} onClick={()=>retry(job)}>重新开始</button></>
             : job.status==="failed" ? <><h3>生成失败</h3><p role="alert">{failure || job.error}</p>
               <button className="primary" disabled={busy} onClick={()=>retry(job)}>{job.error_code==="upload_failed"?"重试上传":job.is_edit?"重试修改":"重新生成"}</button></>
             : <h3>{job.publication==="quarantined"?"此版本已隔离":"作品已下架"}</h3>}

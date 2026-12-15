@@ -82,6 +82,8 @@ step(dt) with dt in seconds (fixed 1/60). Game time advances ONLY here. draw(c) 
 CanvasRenderingContext2D on a 960x540 texture. Redraw full frame from state, no side effects.
 event(e) input with e.type one of 'down','move','up','keydown','keyup'. Pointer x/y in e.x,e.y, pointer + touch
 unified. Keyboard uses e.code ('Space','ArrowLeft','ArrowRight' etc). React to down, not hover.
+Process each distinct input in event(), even when several occur before the next step().
+Update immediate scores, win and loss synchronously. Reserve step() for elapsed time and animation.
 state() returns plain JSON {phase:'ready'|'playing'|'won'|'lost',score:number, ...} with required game fields
 at top level. Never mutate state here. 'ready' can accept input directly. No initial blocking splash screen.
 Start in 'ready'. Terminal 'won'/'lost' stays visible until next new down or Space, which the HOST

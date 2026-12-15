@@ -3,6 +3,7 @@ import os
 import re
 
 import psycopg
+from psycopg.types.json import Jsonb
 from minio import Minio
 from psycopg.rows import dict_row
 from urllib3 import PoolManager, Timeout
@@ -30,6 +31,15 @@ ORIGINS, CONTENT_ORIGIN = configured_origins(
 
 def connect():
     return psycopg.connect(connect_timeout=4, row_factory=dict_row)
+
+
+def cancel_active(db, job_id, owner):
+    """Serialize cancellation with the worker's final write on the same row."""
+    entry={"step":"cancelled","message":"创作者取消了任务","ms":0,"tokens":0,"revision":0}
+    return db.execute("""UPDATE generation_jobs SET status='cancelled', step='cancelled',
+                   completed_at=clock_timestamp(), lease_until=NULL, run_id=NULL, checkpoint=NULL,
+                   events=events || %s WHERE id=%s AND owner_id=%s AND status IN ('pending','running')
+                   RETURNING id,status""",(Jsonb([entry]),job_id,owner)).fetchone()
 
 
 def store():

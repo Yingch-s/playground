@@ -103,7 +103,7 @@ CREATE TABLE IF NOT EXISTS generation_jobs (
     prompt text NOT NULL CHECK (char_length(prompt) BETWEEN 1 AND 600),
     asset_id uuid,
     retry_of uuid REFERENCES generation_jobs(id),
-    status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','running','succeeded','failed')),
+    status text NOT NULL DEFAULT 'pending',
     step text NOT NULL DEFAULT 'queued',
     events jsonb NOT NULL DEFAULT '[]',
     error text,
@@ -118,6 +118,9 @@ CREATE TABLE IF NOT EXISTS generation_jobs (
     FOREIGN KEY (game_id, version_id) REFERENCES game_versions(game_id, id),
     CHECK ((status = 'succeeded') = (game_id IS NOT NULL AND version_id IS NOT NULL))
 );
+ALTER TABLE generation_jobs DROP CONSTRAINT IF EXISTS generation_jobs_status_check;
+ALTER TABLE generation_jobs ADD CONSTRAINT generation_jobs_status_check
+    CHECK (status IN ('pending','running','succeeded','failed','cancelled'));
 CREATE INDEX IF NOT EXISTS jobs_owner_idx ON generation_jobs(owner_id,created_at DESC);
 CREATE INDEX IF NOT EXISTS jobs_queue_idx ON generation_jobs(created_at) WHERE status='pending';
 CREATE UNIQUE INDEX IF NOT EXISTS jobs_one_active ON generation_jobs(owner_id) WHERE status IN ('pending','running');
@@ -150,7 +153,9 @@ SELECT j.id,j.owner_id,j.request_id,j.prompt,j.asset_id,j.retry_of,j.status,j.st
        j.game_id,j.version_id,j.evidence,j.created_at,j.started_at,j.completed_at,j.base_job_id,j.error_code,
        round(extract(epoch FROM coalesce(completed_at,now())-created_at))::int AS duration,
        (SELECT sum((e->>'tokens')::bigint) FROM jsonb_array_elements(events) e
-        WHERE (e->>'tokens')::bigint>0) AS tokens,j.is_edit
+        WHERE (e->>'tokens')::bigint>0) AS tokens,j.is_edit,
+       CASE WHEN j.status='pending' THEN 1+(SELECT count(*) FROM generation_jobs q
+            WHERE q.status='pending' AND (q.created_at,q.id)<(j.created_at,j.id)) END AS queue_position
 FROM generation_jobs j;
 
 CREATE TABLE IF NOT EXISTS reports (

@@ -25,7 +25,7 @@ function error(status: number, detail: string) {
 async function proxy(request: Request, {params}: {params: Promise<{path: string[]}>}) {
   const path = (await params).path.join("/");
   const jobs = (request.method === "GET" && /^jobs(?:\/[a-f0-9-]{36})?$/.test(path))
-    || (request.method === "POST" && /^jobs(?:\/[a-f0-9-]{36}\/(?:preview|publish))?$/.test(path));
+    || (request.method === "POST" && /^jobs(?:\/[a-f0-9-]{36}\/(?:preview|publish|cancel))?$/.test(path));
   if (!jobs && allowed[path] !== request.method) return error(404, "接口不存在。");
 
   const headers = new Headers();

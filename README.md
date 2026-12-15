@@ -1,8 +1,29 @@
 # Playground
 
-Playground 是一个可在浏览器中运行的互动游戏平台。游客可以直接玩四款游戏，注册后可以提交创意和图片，查看真实生成进度，试玩后发布自己的小游戏。
+Playground 是一个可在浏览器中运行的互动游戏平台。游客可以直接玩九款游戏，注册后可以提交创意和图片，查看真实生成进度，试玩后发布自己的小游戏。
 
-[20 题生成基准测试](docs/benchmark/README.md)提供逐题结果、用量和验证误差分析。下载仓库后可打开[离线交互报告](docs/benchmark/report.html)对照五种玩法的开局截图。查看报告无需模型密钥。[复跑说明](agent_lab/BENCHMARK.md)单独列出会发起模型调用的命令。
+[实验对照](docs/validation/README.md) · [原始 20 题成绩](docs/benchmark/README.md) · [系统设计](docs/architecture.md) · [验证记录](docs/verification.md)
+
+![游客从发现页进入珊瑚礁，给两条鱼喂食并通关](docs/evidence/playground.gif)
+
+上图录自本地浏览器。想看生成质量如何变化，可下载仓库后打开[离线对照报告](docs/validation/report.html)。47 份冻结脚本可以[无密钥复测](agent_lab/BENCHMARK.md#冻结复测)。固定原脚本后，完整工作流从 17/20 提升至 19/20。两轮新采样中直接生成通过 37/40，策划初稿与完整工作流均通过 40/40，未触发自动修复。
+
+## 系统如何工作
+
+```mermaid
+flowchart LR
+    UI["Next.js<br/>发现、创作与维护"] -->|登录、进度、发布| API["FastAPI"]
+    API --> DB[("PostgreSQL<br/>任务、版本、发布指针")]
+    DB <-->|认领、续租、提交| W["Worker · LangGraph<br/>策划、实现、修复"]
+    W <-->|服务端调用| M["Responses API"]
+    W <-->|操作与画面证据| R["断网 Chromium<br/>桌面与模拟触控"]
+    W -->|校验后存储| S[("MinIO")]
+    UI -->|隔离 iframe| C["独立资源服务"]
+    C -->|检查版本与权限| DB
+    C -->|清单与文件| S
+```
+
+发布只切换已验证版本的指针。生成失败或取消不会覆盖当前公开作品。
 
 ## 本地启动
 
@@ -19,6 +40,7 @@ docker compose up -d --build --wait
 - [月光花匠](http://127.0.0.1:3400/play/game-09c5c15dc9584bc5af8292c323c37ccb)按发光序号从左向右点亮五朵花。
 - [星空邮局](http://127.0.0.1:3400/play/game-ac6e9462279c4c57884f9e36449c5ce0)按 2、1、3 依次点选明信片。插画在创作时上传。
 - [月湾靠岸](http://127.0.0.1:3400/play/game-536633e2702f4dc298172d316d04d2a1)按住画面或空格约一秒后松开。第 45 至 75 帧松手靠岸得 3 分，过早或过晚则失败。
+- 五款模型生成的短局游戏分别演示了[滑动放风筝](http://127.0.0.1:3400/play/kite)、[拖船绕礁](http://127.0.0.1:3400/play/river)、[竹林寻路](http://127.0.0.1:3400/play/grove)、[蓄力升空](http://127.0.0.1:3400/play/lift)和[珊瑚礁喂鱼](http://127.0.0.1:3400/play/reef)。脚本与[冻结样本](docs/validation/README.md)对应。
 - [游戏元数据](http://127.0.0.1:3410/games/sky-mail)提供当前版本和清单路径。将 `manifest` 路径拼接到 `content_origin` 可查看文件大小及 SHA-256。建议使用支持 `*.localhost` 回环地址的浏览器。
 
 游客游玩无需注册或模型密钥。默认端口与本地演示凭据见 [.env.example](.env.example)。需要修改时，在首次启动前复制为 `.env` 并编辑。三个宿主机端口均只绑定回环地址。演示凭据只用于本地隔离环境，请勿用于公网部署。
@@ -68,6 +90,8 @@ PLAYGROUND_MODEL_API_KEY=
 
 从「作品」打开一个已完成的任务。点击「重新生成」，填写完整创意，可以保留原图、换图或移除图片。每次提交新建一个任务，使用完整创意重新生成，当前公开版本保持可玩。验证通过后打开「版本历史」，选择任意未隔离的版本，试玩后确认发布即可切换。同一游戏的公开链接不变。若另一页面刚刚发布新版本，请刷新后再确认。
 
+作品和工作室显示当前排队位置，按等待领取的任务排序。排队或生成中可点击「取消任务」并确认，之后用「重新开始」单独建一条任务。已发出的模型请求可能仍计费，取消不返还提交次数。工作室的「视觉评审」会提示疑似文字越界、重叠、字号偏小或对比度不足，供试玩时复核。
+
 工作室显示排队至当前或完成的总耗时，按步骤列出模型报告的 tokens。没有报告用量时不推算费用。每个账号同时最多一个活动任务，每小时至多 10 次生成（含重试），每 24 小时最多上传 30 张图片。单任务最多 8 分钟、6 次模型请求、2 轮修复。上传中断后，若原始验证文件完整，可以只重试上传。
 
 ## 平台维护
@@ -91,13 +115,15 @@ docker compose ps -a
 docker compose logs init
 docker compose exec -T api python -m unittest -v test_auth
 docker compose exec -T content python -m unittest -v test_contract
-docker compose exec -T worker python -m unittest -v test_lab test_engine test_browser test_benchmark
+docker compose exec -T worker python -m unittest -v test_lab test_engine test_browser test_benchmark test_review
 docker compose logs --tail 30 worker runner
 docker compose down
 ```
+
+[持续集成](.github/workflows/ci.yml)还会检查公开实验记录、九款游戏的桌面和移动视口加载，以及[多进程抢占与取消](agent_lab/BENCHMARK.md#多-worker-并发测试)。这些检查不需要模型密钥。
 
 普通停止命令保留命名卷。再次启动会校验并补齐示例文件。相同游戏包复用同一版本和发布时间。
 
 ## 当前范围
 
-《云端邮差》是原创预置游戏，另三款来自真实生成后发布的版本快照。初始化在空卷写入文件和版本元信息，使用示例作者名，不复制账号、会话、任务表或密钥。已有创作者作品不会被初始化覆盖。生成支持横屏 960 × 540 的短局游戏和一张可选图片，支持点按、按住与松开、拖动、滑动以及键盘输入。内容安全依赖文字规则、文件校验和人工核实举报，尚无图片语义识别。收藏保存在当前浏览器。详见[系统设计](docs/architecture.md)和[验证说明](docs/verification.md)。
+《云端邮差》是原创预置游戏，三款来自真实创作后发布的版本快照，另五款从基准实验的原始策划初稿中选取。初始化在空卷写入文件和版本元信息，使用示例作者名，不复制账号、会话、任务表或密钥。已有创作者作品不会被初始化覆盖。生成支持横屏 960 × 540 的短局游戏和一张可选图片，支持点按、按住与松开、拖动、滑动以及键盘输入。内容安全依赖文字规则、文件校验和人工核实举报，尚无图片语义识别。收藏保存在当前浏览器。详见[系统设计](docs/architecture.md)和[验证说明](docs/verification.md)。

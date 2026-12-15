@@ -1,0 +1,241 @@
+﻿round,name,arm,ok,external,accepted,paced_external,revision,ms,tokens,repair_tokens,source_sha256
+原实验,tea,direct,True,passed,,passed,0,91337,5036,0,1426f3eb55637df7e5baa8755edf15e26a648c46dda374ebd8c4432aa40820d9
+原实验,tea,planned,True,passed,,passed,0,90102,5869,0,20afa82f9381ce7b4a8327b586e0fcb66c4e5a09e71ffe39c0f7446c64374fb7
+原实验,tea,workflow,True,passed,True,passed,0,93266,5869,0,20afa82f9381ce7b4a8327b586e0fcb66c4e5a09e71ffe39c0f7446c64374fb7
+原实验,kiln,direct,True,passed,,passed,0,105005,5755,0,c898f62ec692b134a85523a4544a5bc69a8313b76ab412ad478ea31a465de729
+原实验,kiln,planned,True,passed,,passed,0,98025,6285,0,5d1a363e50c846f4c855930e72e550a9e580c2a88fc24014b233acbe7e1d3817
+原实验,kiln,workflow,True,passed,True,passed,0,102204,6285,0,5d1a363e50c846f4c855930e72e550a9e580c2a88fc24014b233acbe7e1d3817
+原实验,nest,direct,True,passed,,passed,0,99666,5494,0,07fa9d5ec454a64d612414fad245cfb0c25cad31ca1f639a9ffeb9587cc64c50
+原实验,nest,planned,True,passed,,passed,0,104218,6619,0,5e67c878493564aa7997263a198dbee8d309f3afacb5f64ee0c912b021382305
+原实验,nest,workflow,True,passed,True,passed,0,108853,6619,0,5e67c878493564aa7997263a198dbee8d309f3afacb5f64ee0c912b021382305
+原实验,ferry,direct,True,passed,,passed,0,80550,4520,0,9b6742f90f940d94f37019a65331f5f1a1131c8a63993f44905a429d352e2f81
+原实验,ferry,planned,False,phase,,passed,0,109934,6862,0,8199b1af63d40dfa8eac654773db82773144a13f736f2e5a3294b5fe395f29c1
+原实验,ferry,workflow,True,passed,True,passed,1,130345,13678,6816,d0b64d35661042582dfea6b43bd582bc8a6ab091c7bc456e8f43f5d8ba383667
+原实验,kite,direct,True,passed,,passed,0,88054,4858,0,f859018687c1516c995112908ef7c32f4c6cff10b869fc43876f2e0cd3e8b0cd
+原实验,kite,planned,True,passed,,passed,0,98546,6325,0,70365bb2651aa89f98fff438287571f741d5b989e74f4b131500abc99a15c8bc
+原实验,kite,workflow,True,passed,True,passed,0,102958,6325,0,70365bb2651aa89f98fff438287571f741d5b989e74f4b131500abc99a15c8bc
+原实验,bells,direct,True,passed,,passed,0,80330,4520,0,9b4d766d392c3b5994dc2ba99bdaefcbd5d0cf98865ec0e22c0a555c000a0d6e
+原实验,bells,planned,True,passed,,passed,0,93449,6150,0,55df0167b81b23605b2b84c32f99ad7029fe11de54232d664ca534e47283c48b
+原实验,bells,workflow,True,passed,True,passed,0,97066,6150,0,55df0167b81b23605b2b84c32f99ad7029fe11de54232d664ca534e47283c48b
+原实验,dew,direct,False,phase,,phase,0,92721,5158,0,479847b0721080fd8a99f2953bac8a9e7638f115dd40eeab1902d81f31a6b42b
+原实验,dew,planned,True,passed,,passed,0,100634,6512,0,298ab719f29d0687617a9dd98b3b0403297cb318e4ea2507ad7e00e04f0ad0a2
+原实验,dew,workflow,True,passed,True,passed,0,104309,6512,0,298ab719f29d0687617a9dd98b3b0403297cb318e4ea2507ad7e00e04f0ad0a2
+原实验,post,direct,True,passed,,passed,0,76939,4367,0,87f00bd8734c751793dbb3d91859609bff73f77749e169a79a81e8254d15d718
+原实验,post,planned,True,passed,,passed,0,97270,6401,0,ae4abf997decfb368d12d49b50e12147e1e79ea4321795addc503767af0c3e54
+原实验,post,workflow,True,passed,True,passed,0,106862,6401,0,ae4abf997decfb368d12d49b50e12147e1e79ea4321795addc503767af0c3e54
+原实验,stones,direct,True,passed,,passed,0,103850,5659,0,18a40989ebe5d855574936441113d9fc842bf4dc242662ae7a8c97677e3e4446
+原实验,stones,planned,False,phase,,passed,0,113165,7015,0,d3cf2178f9e41535b0611fe5ad18814dea322ec8dbe33de29d22e8049d17b321
+原实验,stones,workflow,False,phase,True,passed,0,119521,7015,0,d3cf2178f9e41535b0611fe5ad18814dea322ec8dbe33de29d22e8049d17b321
+原实验,cloud,direct,True,passed,,passed,0,96835,5296,0,c74ea3e89b5c3b8112f8ef416464be48efbc20454dbc175e74fbb28e12427de8
+原实验,cloud,planned,True,passed,,passed,0,102134,6553,0,9df4fd56aac90bd175705dddf25332d31b94ddb0b60f96e83b4441b05530177f
+原实验,cloud,workflow,False,passed,False,passed,2,139203,18435,11882,43a86f4ff99b2373ca3368e82e3c10f0ffacb90d3ee49eae4ac36b8c2be1ecfd
+原实验,reef,direct,True,passed,,passed,0,89574,4964,0,cab50a5a8b6063d8aac45a651cc21d74a1d19bf629c7ed464d77f978dd0cb90f
+原实验,reef,planned,True,passed,,passed,0,120062,7512,0,aa1c9d1610f21c924e5d3f9918ca8a6e86fa355ed417ce3a21df6c8d418b7cd2
+原实验,reef,workflow,True,passed,True,passed,0,123762,7512,0,aa1c9d1610f21c924e5d3f9918ca8a6e86fa355ed417ce3a21df6c8d418b7cd2
+原实验,lift,direct,True,passed,,passed,0,97447,5335,0,fd677ecc688475f0a64912d008b52e9f789754b5f1c9e9c7739b6b54d386cf93
+原实验,lift,planned,True,passed,,passed,0,120443,7587,0,9965d06277441155c38d77b51b339624eed74842164d14b8334903d3e62ca072
+原实验,lift,workflow,True,passed,True,passed,0,124146,7587,0,9965d06277441155c38d77b51b339624eed74842164d14b8334903d3e62ca072
+原实验,river,direct,True,passed,,passed,0,95188,5275,0,2cfe6979ae2e6a66dd198739232f6bca0b7cfe14ba831ce5507f74d9775ceb13
+原实验,river,planned,True,passed,,passed,0,98762,6356,0,3c57eec424c9fe5eabf90a60b1b8771a7b9e05f1e2ffcf0e58e463118e16da4b
+原实验,river,workflow,True,passed,True,passed,0,102110,6356,0,3c57eec424c9fe5eabf90a60b1b8771a7b9e05f1e2ffcf0e58e463118e16da4b
+原实验,grove,direct,True,passed,,passed,0,92721,5153,0,0bf3d8a44eaf854477bafe625e5776f227a07d895d9db205a500b69cf29ed8f3
+原实验,grove,planned,True,passed,,passed,0,100335,6559,0,9a553b68a7f078734f7df5e2cd015b196aa2978d6854b69c679e0c87b9bc71cd
+原实验,grove,workflow,False,passed,False,passed,2,144892,19247,12688,1dbe292838e8b5457dabb60b9511f95bef33764d6ee976936f65ca34bc27541c
+原实验,loom,direct,True,passed,,passed,0,91548,5116,0,bbeb98f809e722e4baf3304c3478a0c72d1ed71e6e98ce8951716d751e659a5f
+原实验,loom,planned,True,passed,,passed,0,93368,6146,0,2e207694b370acbb216211889a203e56eb669cc1ea11eebb44a99d40f451768c
+原实验,loom,workflow,True,passed,True,passed,2,142970,18406,12260,ab875ef7cbf39da8afd71f8134876b62a48d5d8731efb6ed925366029afbb755
+原实验,lantern,direct,True,passed,,passed,0,84282,4694,0,0a1fd9930c4f2394cf99e50d46cf006ef50a2509a0a2ec04166a07099eaa59d8
+原实验,lantern,planned,True,passed,,passed,0,88632,5916,0,64a25e2eaacb0ff9bdb0c688570f509c1c37b246f707a1f259f0a1d2c87d49ba
+原实验,lantern,workflow,True,passed,True,passed,0,91724,5916,0,64a25e2eaacb0ff9bdb0c688570f509c1c37b246f707a1f259f0a1d2c87d49ba
+原实验,tide,direct,True,passed,,passed,0,84686,4729,0,391be810bab1eb55ba8bb75771d62f7ed2e0cc87019e58fb5886ada27a04f98b
+原实验,tide,planned,True,passed,,passed,0,92847,6206,0,17d6bf7c4c9374d448ed9069ff7fd2ee626bf4d8e7055df595c3477a525df10d
+原实验,tide,workflow,True,passed,True,passed,0,96210,6206,0,17d6bf7c4c9374d448ed9069ff7fd2ee626bf4d8e7055df595c3477a525df10d
+原实验,orbit,direct,True,passed,,passed,0,75131,4189,0,4833eb030736a75f07e8f7a0cf03c64bfa5780ff3ac782d7c0e82735fec64d64
+原实验,orbit,planned,True,passed,,passed,0,107511,6843,0,34135eaa229df7cf80f0cfe617357b36c4d407b787b5ac6f5cb61581ac7dee98
+原实验,orbit,workflow,True,passed,True,passed,0,112430,6843,0,34135eaa229df7cf80f0cfe617357b36c4d407b787b5ac6f5cb61581ac7dee98
+原实验,track,direct,True,passed,,passed,0,116585,6319,0,79a88d904d55788a35bee226c81742437aa9fbb8ea33741ff0aad99611e9d081
+原实验,track,planned,True,passed,,passed,0,107060,6829,0,0461792e29fd92913b33a0b5b06668e93409d7cb3b6c34a82c1f8a3209780dc5
+原实验,track,workflow,True,passed,True,passed,0,110152,6829,0,0461792e29fd92913b33a0b5b06668e93409d7cb3b6c34a82c1f8a3209780dc5
+原实验,wind,direct,True,passed,,passed,0,81852,4610,0,76cbb49b9a31928e2203f8e540f8dff99f7678a6569635aa3df25f2581549aaf
+原实验,wind,planned,True,passed,,passed,0,119828,7464,0,d36c2a4efad447304bda29ab4e694a1468b1a2e75776a0fe62263f058b3b6c8c
+原实验,wind,workflow,True,passed,True,passed,0,127676,7464,0,d36c2a4efad447304bda29ab4e694a1468b1a2e75776a0fe62263f058b3b6c8c
+冻结复测,tea,direct,True,passed,,passed,0,,,,1426f3eb55637df7e5baa8755edf15e26a648c46dda374ebd8c4432aa40820d9
+冻结复测,tea,planned,True,passed,,passed,0,,,,20afa82f9381ce7b4a8327b586e0fcb66c4e5a09e71ffe39c0f7446c64374fb7
+冻结复测,tea,workflow,True,passed,True,passed,0,,,,20afa82f9381ce7b4a8327b586e0fcb66c4e5a09e71ffe39c0f7446c64374fb7
+冻结复测,kiln,direct,True,passed,,passed,0,,,,c898f62ec692b134a85523a4544a5bc69a8313b76ab412ad478ea31a465de729
+冻结复测,kiln,planned,True,passed,,passed,0,,,,5d1a363e50c846f4c855930e72e550a9e580c2a88fc24014b233acbe7e1d3817
+冻结复测,kiln,workflow,True,passed,True,passed,0,,,,5d1a363e50c846f4c855930e72e550a9e580c2a88fc24014b233acbe7e1d3817
+冻结复测,nest,direct,True,passed,,passed,0,,,,07fa9d5ec454a64d612414fad245cfb0c25cad31ca1f639a9ffeb9587cc64c50
+冻结复测,nest,planned,True,passed,,passed,0,,,,5e67c878493564aa7997263a198dbee8d309f3afacb5f64ee0c912b021382305
+冻结复测,nest,workflow,True,passed,True,passed,0,,,,5e67c878493564aa7997263a198dbee8d309f3afacb5f64ee0c912b021382305
+冻结复测,ferry,direct,True,passed,,passed,0,,,,9b6742f90f940d94f37019a65331f5f1a1131c8a63993f44905a429d352e2f81
+冻结复测,ferry,planned,False,other,,passed,0,,,,8199b1af63d40dfa8eac654773db82773144a13f736f2e5a3294b5fe395f29c1
+冻结复测,ferry,workflow,True,passed,True,passed,1,,,,d0b64d35661042582dfea6b43bd582bc8a6ab091c7bc456e8f43f5d8ba383667
+冻结复测,kite,direct,True,passed,,passed,0,,,,f859018687c1516c995112908ef7c32f4c6cff10b869fc43876f2e0cd3e8b0cd
+冻结复测,kite,planned,True,passed,,passed,0,,,,70365bb2651aa89f98fff438287571f741d5b989e74f4b131500abc99a15c8bc
+冻结复测,kite,workflow,True,passed,True,passed,0,,,,70365bb2651aa89f98fff438287571f741d5b989e74f4b131500abc99a15c8bc
+冻结复测,bells,direct,True,passed,,passed,0,,,,9b4d766d392c3b5994dc2ba99bdaefcbd5d0cf98865ec0e22c0a555c000a0d6e
+冻结复测,bells,planned,True,passed,,passed,0,,,,55df0167b81b23605b2b84c32f99ad7029fe11de54232d664ca534e47283c48b
+冻结复测,bells,workflow,True,passed,True,passed,0,,,,55df0167b81b23605b2b84c32f99ad7029fe11de54232d664ca534e47283c48b
+冻结复测,dew,direct,False,other,,other,0,,,,479847b0721080fd8a99f2953bac8a9e7638f115dd40eeab1902d81f31a6b42b
+冻结复测,dew,planned,True,passed,,passed,0,,,,298ab719f29d0687617a9dd98b3b0403297cb318e4ea2507ad7e00e04f0ad0a2
+冻结复测,dew,workflow,True,passed,True,passed,0,,,,298ab719f29d0687617a9dd98b3b0403297cb318e4ea2507ad7e00e04f0ad0a2
+冻结复测,post,direct,True,passed,,passed,0,,,,87f00bd8734c751793dbb3d91859609bff73f77749e169a79a81e8254d15d718
+冻结复测,post,planned,True,passed,,passed,0,,,,ae4abf997decfb368d12d49b50e12147e1e79ea4321795addc503767af0c3e54
+冻结复测,post,workflow,True,passed,True,passed,0,,,,ae4abf997decfb368d12d49b50e12147e1e79ea4321795addc503767af0c3e54
+冻结复测,stones,direct,True,passed,,passed,0,,,,18a40989ebe5d855574936441113d9fc842bf4dc242662ae7a8c97677e3e4446
+冻结复测,stones,planned,False,other,,passed,0,,,,d3cf2178f9e41535b0611fe5ad18814dea322ec8dbe33de29d22e8049d17b321
+冻结复测,stones,workflow,False,other,True,passed,0,,,,d3cf2178f9e41535b0611fe5ad18814dea322ec8dbe33de29d22e8049d17b321
+冻结复测,cloud,direct,True,passed,,passed,0,,,,c74ea3e89b5c3b8112f8ef416464be48efbc20454dbc175e74fbb28e12427de8
+冻结复测,cloud,planned,True,passed,,passed,0,,,,9df4fd56aac90bd175705dddf25332d31b94ddb0b60f96e83b4441b05530177f
+冻结复测,cloud,workflow,True,passed,True,passed,2,,,,43a86f4ff99b2373ca3368e82e3c10f0ffacb90d3ee49eae4ac36b8c2be1ecfd
+冻结复测,reef,direct,True,passed,,passed,0,,,,cab50a5a8b6063d8aac45a651cc21d74a1d19bf629c7ed464d77f978dd0cb90f
+冻结复测,reef,planned,True,passed,,passed,0,,,,aa1c9d1610f21c924e5d3f9918ca8a6e86fa355ed417ce3a21df6c8d418b7cd2
+冻结复测,reef,workflow,True,passed,True,passed,0,,,,aa1c9d1610f21c924e5d3f9918ca8a6e86fa355ed417ce3a21df6c8d418b7cd2
+冻结复测,lift,direct,True,passed,,passed,0,,,,fd677ecc688475f0a64912d008b52e9f789754b5f1c9e9c7739b6b54d386cf93
+冻结复测,lift,planned,True,passed,,passed,0,,,,9965d06277441155c38d77b51b339624eed74842164d14b8334903d3e62ca072
+冻结复测,lift,workflow,True,passed,True,passed,0,,,,9965d06277441155c38d77b51b339624eed74842164d14b8334903d3e62ca072
+冻结复测,river,direct,True,passed,,passed,0,,,,2cfe6979ae2e6a66dd198739232f6bca0b7cfe14ba831ce5507f74d9775ceb13
+冻结复测,river,planned,True,passed,,passed,0,,,,3c57eec424c9fe5eabf90a60b1b8771a7b9e05f1e2ffcf0e58e463118e16da4b
+冻结复测,river,workflow,True,passed,True,passed,0,,,,3c57eec424c9fe5eabf90a60b1b8771a7b9e05f1e2ffcf0e58e463118e16da4b
+冻结复测,grove,direct,True,passed,,passed,0,,,,0bf3d8a44eaf854477bafe625e5776f227a07d895d9db205a500b69cf29ed8f3
+冻结复测,grove,planned,True,passed,,passed,0,,,,9a553b68a7f078734f7df5e2cd015b196aa2978d6854b69c679e0c87b9bc71cd
+冻结复测,grove,workflow,True,passed,True,passed,2,,,,1dbe292838e8b5457dabb60b9511f95bef33764d6ee976936f65ca34bc27541c
+冻结复测,loom,direct,True,passed,,passed,0,,,,bbeb98f809e722e4baf3304c3478a0c72d1ed71e6e98ce8951716d751e659a5f
+冻结复测,loom,planned,True,passed,,passed,0,,,,2e207694b370acbb216211889a203e56eb669cc1ea11eebb44a99d40f451768c
+冻结复测,loom,workflow,True,passed,True,passed,2,,,,ab875ef7cbf39da8afd71f8134876b62a48d5d8731efb6ed925366029afbb755
+冻结复测,lantern,direct,True,passed,,passed,0,,,,0a1fd9930c4f2394cf99e50d46cf006ef50a2509a0a2ec04166a07099eaa59d8
+冻结复测,lantern,planned,True,passed,,passed,0,,,,64a25e2eaacb0ff9bdb0c688570f509c1c37b246f707a1f259f0a1d2c87d49ba
+冻结复测,lantern,workflow,True,passed,True,passed,0,,,,64a25e2eaacb0ff9bdb0c688570f509c1c37b246f707a1f259f0a1d2c87d49ba
+冻结复测,tide,direct,True,passed,,passed,0,,,,391be810bab1eb55ba8bb75771d62f7ed2e0cc87019e58fb5886ada27a04f98b
+冻结复测,tide,planned,True,passed,,passed,0,,,,17d6bf7c4c9374d448ed9069ff7fd2ee626bf4d8e7055df595c3477a525df10d
+冻结复测,tide,workflow,True,passed,True,passed,0,,,,17d6bf7c4c9374d448ed9069ff7fd2ee626bf4d8e7055df595c3477a525df10d
+冻结复测,orbit,direct,True,passed,,passed,0,,,,4833eb030736a75f07e8f7a0cf03c64bfa5780ff3ac782d7c0e82735fec64d64
+冻结复测,orbit,planned,True,passed,,passed,0,,,,34135eaa229df7cf80f0cfe617357b36c4d407b787b5ac6f5cb61581ac7dee98
+冻结复测,orbit,workflow,True,passed,True,passed,0,,,,34135eaa229df7cf80f0cfe617357b36c4d407b787b5ac6f5cb61581ac7dee98
+冻结复测,track,direct,True,passed,,passed,0,,,,79a88d904d55788a35bee226c81742437aa9fbb8ea33741ff0aad99611e9d081
+冻结复测,track,planned,True,passed,,passed,0,,,,0461792e29fd92913b33a0b5b06668e93409d7cb3b6c34a82c1f8a3209780dc5
+冻结复测,track,workflow,True,passed,True,passed,0,,,,0461792e29fd92913b33a0b5b06668e93409d7cb3b6c34a82c1f8a3209780dc5
+冻结复测,wind,direct,True,passed,,passed,0,,,,76cbb49b9a31928e2203f8e540f8dff99f7678a6569635aa3df25f2581549aaf
+冻结复测,wind,planned,True,passed,,passed,0,,,,d36c2a4efad447304bda29ab4e694a1468b1a2e75776a0fe62263f058b3b6c8c
+冻结复测,wind,workflow,True,passed,True,passed,0,,,,d36c2a4efad447304bda29ab4e694a1468b1a2e75776a0fe62263f058b3b6c8c
+独立采样 A,tea,direct,True,passed,,passed,0,88675,4922,0,42028c59e16619e061b630de9fb51d6e73187fb1dd547fddd411db91b592eb13
+独立采样 A,tea,planned,True,passed,,passed,0,92547,6047,0,14a5a182a39bde86ad5776f9a27a7153dda6341d84b5c89bde5f949565141480
+独立采样 A,tea,workflow,True,passed,True,passed,0,95733,6047,0,14a5a182a39bde86ad5776f9a27a7153dda6341d84b5c89bde5f949565141480
+独立采样 A,kiln,direct,False,phase,,phase,0,101674,5577,0,aeeb879de3cf1fb172cf3058c0626da28eb9539765a7d4b9a1b32765314183c9
+独立采样 A,kiln,planned,True,passed,,passed,0,119727,7330,0,d9073610b6aee630be1585abf792bcc6024d13252702bcb41795f86f13da9d01
+独立采样 A,kiln,workflow,True,passed,True,passed,0,123948,7330,0,d9073610b6aee630be1585abf792bcc6024d13252702bcb41795f86f13da9d01
+独立采样 A,nest,direct,True,passed,,passed,0,93876,5225,0,89659fb03e3c12d0573f7c1166f76c7a6dd98bf2009d4ad3e9c6a680e2388885
+独立采样 A,nest,planned,True,passed,,passed,0,111982,6948,0,2e1ce28843f22bad47d973c087f3375dba3e1ceab0a5f5eb967933348add311c
+独立采样 A,nest,workflow,True,passed,True,passed,0,117861,6948,0,2e1ce28843f22bad47d973c087f3375dba3e1ceab0a5f5eb967933348add311c
+独立采样 A,ferry,direct,True,passed,,passed,0,83907,4711,0,5843bc3d93653b185502b7faddf5a7b0e6622fc6cce5b355d0b333b5a33373bb
+独立采样 A,ferry,planned,True,passed,,passed,0,106946,6789,0,c9674286f9fd3df9fb469eb4604398b1f10bab153fa4c3310a105478cbf6f952
+独立采样 A,ferry,workflow,True,passed,True,passed,0,114366,6789,0,c9674286f9fd3df9fb469eb4604398b1f10bab153fa4c3310a105478cbf6f952
+独立采样 A,kite,direct,True,passed,,passed,0,82020,4605,0,7684ca575ff5417a011896f2457bc63081d5970c1217aae83c679fc697577e7c
+独立采样 A,kite,planned,True,passed,,passed,0,97625,6259,0,6bbaa86a48cede10485656eb2462fa26dcb3247cfd1cfde847ebd8061c39ed62
+独立采样 A,kite,workflow,True,passed,True,passed,0,102759,6259,0,6bbaa86a48cede10485656eb2462fa26dcb3247cfd1cfde847ebd8061c39ed62
+独立采样 A,bells,direct,True,passed,,passed,0,98239,5413,0,e21b8455fd12d8c50e2d75e4acd30d68ac801141100aabf4780691f230192082
+独立采样 A,bells,planned,True,passed,,passed,0,88242,5911,0,a3199b37b38e513e68f72ad4239d56628d409a6e774f22ca6a32be9c6d9f15be
+独立采样 A,bells,workflow,True,passed,True,passed,0,92623,5911,0,a3199b37b38e513e68f72ad4239d56628d409a6e774f22ca6a32be9c6d9f15be
+独立采样 A,dew,direct,True,passed,,passed,0,102575,5614,0,42c11aa5e052ebe6634ea3aaf91dc50af9bd6b48dee8c17bf62ca2105441bc35
+独立采样 A,dew,planned,True,passed,,passed,0,97624,6419,0,62960ab77b1fd0fca2e21f250792ba375b1e3bd8687a5f09cbf5a5f1f3f97e6c
+独立采样 A,dew,workflow,True,passed,True,passed,0,102465,6419,0,62960ab77b1fd0fca2e21f250792ba375b1e3bd8687a5f09cbf5a5f1f3f97e6c
+独立采样 A,post,direct,True,passed,,passed,0,85970,4865,0,70f8b5478a1eebef9e8b88f2d610aef705c3b8221fc48a1f78a0c96758f5b777
+独立采样 A,post,planned,True,passed,,passed,0,95106,6250,0,7f668f327d759b0d963668f018f289dfd7cb4a59863625772ef31fc5c3165b46
+独立采样 A,post,workflow,True,passed,True,passed,0,106215,6250,0,7f668f327d759b0d963668f018f289dfd7cb4a59863625772ef31fc5c3165b46
+独立采样 A,stones,direct,True,passed,,passed,0,94731,5228,0,d8cedbf5a50cadadce2c75d804e95b07e7026fa5700d9be6aa34d93be1548860
+独立采样 A,stones,planned,True,passed,,passed,0,107951,6824,0,aa94f7e3c25436626968f9c1e95cafd47ec0c1bea54ad1bb47457b8230757b7e
+独立采样 A,stones,workflow,True,passed,True,passed,0,111356,6824,0,aa94f7e3c25436626968f9c1e95cafd47ec0c1bea54ad1bb47457b8230757b7e
+独立采样 A,cloud,direct,True,passed,,passed,0,93776,5136,0,510de2e34c3a114dd561729032c3f1962fd2e8fb5dd2823f0fa1cb658dd56003
+独立采样 A,cloud,planned,True,passed,,passed,0,101457,6547,0,2d298461766f537db057efd37fbb4c7be04e0dd8352bb401a9161c71a821cc99
+独立采样 A,cloud,workflow,True,passed,True,passed,0,109111,6547,0,2d298461766f537db057efd37fbb4c7be04e0dd8352bb401a9161c71a821cc99
+独立采样 A,reef,direct,True,passed,,passed,0,95160,5270,0,643f1cf7f08ca0ce077362e9a65c28eab495d4d372f767be6682cdcc936aff05
+独立采样 A,reef,planned,True,passed,,passed,0,101614,6588,0,ad2aa192cf29898a115580f8ef45d5435dd8cdf7665df8469a20bca31855b692
+独立采样 A,reef,workflow,True,passed,True,passed,0,107136,6588,0,ad2aa192cf29898a115580f8ef45d5435dd8cdf7665df8469a20bca31855b692
+独立采样 A,lift,direct,True,passed,,passed,0,97466,5209,0,d737a2273edc1c459b03f7fa71e54bec4f785691fb7b7f525b6da2c4df06ec9c
+独立采样 A,lift,planned,True,passed,,passed,0,97497,6439,0,882d1929da9ce5c901b6407dbe3b7ea14d557619019f1f92b9ecb108add0fa37
+独立采样 A,lift,workflow,True,passed,True,passed,0,101964,6439,0,882d1929da9ce5c901b6407dbe3b7ea14d557619019f1f92b9ecb108add0fa37
+独立采样 A,river,direct,True,passed,,passed,0,78831,4455,0,7a11873ee9df0f0b4dc6a0694350e7f28dee06d55caa0dc84298422e7c32510d
+独立采样 A,river,planned,True,passed,,passed,0,105034,6709,0,0690cdb57d2342a794f2346f9f0feceab2ffc229e2a63a2f58779c4ef885a709
+独立采样 A,river,workflow,True,passed,True,passed,0,109025,6709,0,0690cdb57d2342a794f2346f9f0feceab2ffc229e2a63a2f58779c4ef885a709
+独立采样 A,grove,direct,True,passed,,passed,0,93825,5149,0,940b466d88837c2123ff47709303ea8e1ec4b5d836e3944a29ca630bea02c6bf
+独立采样 A,grove,planned,True,passed,,passed,0,104506,6755,0,b7d261cd97cb54782855cc9027f3a569c59176015d475e75d9252bc12c681926
+独立采样 A,grove,workflow,True,passed,True,passed,0,115154,6755,0,b7d261cd97cb54782855cc9027f3a569c59176015d475e75d9252bc12c681926
+独立采样 A,loom,direct,True,passed,,passed,0,82956,4653,0,5a1e6127704e2bb88f2806057707fedb85dc7534787d1656430aa08d26cb3582
+独立采样 A,loom,planned,True,passed,,passed,0,109338,6997,0,9b5a1af1cb2f29594ee4473c71dec4b108f30cba205c2e1381ec09a628771d53
+独立采样 A,loom,workflow,True,passed,True,passed,0,118768,6997,0,9b5a1af1cb2f29594ee4473c71dec4b108f30cba205c2e1381ec09a628771d53
+独立采样 A,lantern,direct,True,passed,,passed,0,91124,5116,0,1626ae0bcb09799bd6aabecc8665e9a330d77708b76c6117568f613c9797829f
+独立采样 A,lantern,planned,True,passed,,passed,0,89604,5955,0,413d13231d519b611c94ec86a6aa874c296788b802700ce932d986b543f700aa
+独立采样 A,lantern,workflow,True,passed,True,passed,0,93044,5955,0,413d13231d519b611c94ec86a6aa874c296788b802700ce932d986b543f700aa
+独立采样 A,tide,direct,True,passed,,passed,0,94142,5253,0,86a89ecc7e17da7b1041598038be324e3f537954c6f038d7496f9c26d0a841f3
+独立采样 A,tide,planned,True,passed,,passed,0,94816,6300,0,10c2af4fe859d9629f4eaa42fdc970f316c6de6003443b96f1414a532f80ea80
+独立采样 A,tide,workflow,True,passed,True,passed,0,98960,6300,0,10c2af4fe859d9629f4eaa42fdc970f316c6de6003443b96f1414a532f80ea80
+独立采样 A,orbit,direct,True,passed,,passed,0,79009,4482,0,57880ca1f0e21b5bcdb6ad2e07d4c5cb6f1e9e5302f45188f41dcaa87c732d14
+独立采样 A,orbit,planned,True,passed,,passed,0,103828,6678,0,151fcfd4659e3a2c50357fb0e1de7a16c5db3ccd2db85c3406d1709c2e0a421c
+独立采样 A,orbit,workflow,True,passed,True,passed,0,110210,6678,0,151fcfd4659e3a2c50357fb0e1de7a16c5db3ccd2db85c3406d1709c2e0a421c
+独立采样 A,track,direct,True,passed,,passed,0,111990,6131,0,b237c7c4dde86a44c0ad4feae004c9e075560ff5d62cd6890bcebac9eafc801f
+独立采样 A,track,planned,True,passed,,passed,0,115077,7243,0,36150827d2d89782f816e7162361116988c604bf4a33d22d0538a3f39879373c
+独立采样 A,track,workflow,True,passed,True,passed,0,128255,7243,0,36150827d2d89782f816e7162361116988c604bf4a33d22d0538a3f39879373c
+独立采样 A,wind,direct,True,passed,,passed,0,85023,4739,0,87d595890edaea905198e0f684905172d31868c3c435638052e69a108c6f267c
+独立采样 A,wind,planned,True,passed,,passed,0,107304,6833,0,459f85cb3460a073ed70720046eddd4cfed9f253a3455f6ad0887a5e8c47d932
+独立采样 A,wind,workflow,True,passed,True,passed,0,117252,6833,0,459f85cb3460a073ed70720046eddd4cfed9f253a3455f6ad0887a5e8c47d932
+独立采样 B,tea,direct,True,passed,,passed,0,103917,5660,0,61b521ab350199177bd0d8f571309e481ba90273b443d61ff5c8c6f9ddca89b5
+独立采样 B,tea,planned,True,passed,,passed,0,100959,6411,0,1fd473f7614653378cecf6e52118b965138f0d19e4c468bbefb3a1a76d8b75db
+独立采样 B,tea,workflow,True,passed,True,passed,0,106954,6411,0,1fd473f7614653378cecf6e52118b965138f0d19e4c468bbefb3a1a76d8b75db
+独立采样 B,kiln,direct,False,blocked,,blocked,0,104412,5657,0,c288c1d28565f0bc37332d866b01150fc2fe5d96ea55337b39e6fd30d9119423
+独立采样 B,kiln,planned,True,passed,,passed,0,98000,6386,0,79c687d30e12872dc0ca054be273d09c629125c75804a8020adde5fbfa35a4b7
+独立采样 B,kiln,workflow,True,passed,True,passed,0,103037,6386,0,79c687d30e12872dc0ca054be273d09c629125c75804a8020adde5fbfa35a4b7
+独立采样 B,nest,direct,True,passed,,passed,0,93466,5146,0,5fe586f2991bba5b2ec93aaef202bae9ce95b4fe35b39e6a2c1c524cddaa1999
+独立采样 B,nest,planned,True,passed,,passed,0,101757,6508,0,7f283a9f99dbbc010ea187fd5673c4a4aa6152e5b507a766da7500c4f035954e
+独立采样 B,nest,workflow,True,passed,True,passed,0,107691,6508,0,7f283a9f99dbbc010ea187fd5673c4a4aa6152e5b507a766da7500c4f035954e
+独立采样 B,ferry,direct,True,passed,,passed,0,74032,4241,0,df5586dc34d7883e77986a15f2e5d1feadf20ca853a806a5e9b16106fc57721b
+独立采样 B,ferry,planned,True,passed,,passed,0,90354,5951,0,7977fc1c2e27d18fd5f3e195e6564fa595934f33ffd0baf3b2c82c4b9de5db69
+独立采样 B,ferry,workflow,True,passed,True,passed,0,93538,5951,0,7977fc1c2e27d18fd5f3e195e6564fa595934f33ffd0baf3b2c82c4b9de5db69
+独立采样 B,kite,direct,True,passed,,passed,0,96385,5355,0,95342793a5c7565229dc56a360ba73ad83a35d614f400506c778b0526e5ba508
+独立采样 B,kite,planned,True,passed,,passed,0,111105,6923,0,e730f30de49cd48d3e9840b5c8d1059b19f09ac1c8e9f147c065eeb22757f703
+独立采样 B,kite,workflow,True,passed,True,passed,0,115730,6923,0,e730f30de49cd48d3e9840b5c8d1059b19f09ac1c8e9f147c065eeb22757f703
+独立采样 B,bells,direct,True,passed,,passed,0,83805,4688,0,a219b823f265538eae300d6a025353447b4770af5fdd382ce6b0050ab3f35aa1
+独立采样 B,bells,planned,True,passed,,passed,0,91052,6007,0,5f9f2b37057846146a2ff493f82bdeeaef5a36526559d5bce9cfcef255573747
+独立采样 B,bells,workflow,True,passed,True,passed,0,95169,6007,0,5f9f2b37057846146a2ff493f82bdeeaef5a36526559d5bce9cfcef255573747
+独立采样 B,dew,direct,False,phase,,phase,0,98325,5468,0,f948e925e17311e98b4f242c1dc7ee2160081620df882f55df6b82a4841e1708
+独立采样 B,dew,planned,True,passed,,passed,0,98800,6454,0,1e42ed5ebc866ed52f3f3a76b4d581fbf1f4d584b2c7899bba629659dc7b21a9
+独立采样 B,dew,workflow,True,passed,True,passed,0,102749,6454,0,1e42ed5ebc866ed52f3f3a76b4d581fbf1f4d584b2c7899bba629659dc7b21a9
+独立采样 B,post,direct,True,passed,,passed,0,97623,5445,0,a634e45e9d0a888872a824b4e73dd037ecb3c71f98f400b21a1d5938c7a2b9ea
+独立采样 B,post,planned,True,passed,,passed,0,96256,6170,0,381b3bca32024c92153b1a3018b9f96b0d27f6824cba946eb3632699177d7a21
+独立采样 B,post,workflow,True,passed,True,passed,0,108611,6170,0,381b3bca32024c92153b1a3018b9f96b0d27f6824cba946eb3632699177d7a21
+独立采样 B,stones,direct,True,passed,,passed,0,108292,5841,0,af17d8be314c040ddf652e2ac0d48547650506af9ad3c358d0cf634d7c7c9998
+独立采样 B,stones,planned,True,passed,,passed,0,101435,6572,0,e01a828e5cd24c1b2ee6520c4b62cc1e13fae9a8d411a40fad1a779d1b3e30ef
+独立采样 B,stones,workflow,True,passed,True,passed,0,105402,6572,0,e01a828e5cd24c1b2ee6520c4b62cc1e13fae9a8d411a40fad1a779d1b3e30ef
+独立采样 B,cloud,direct,True,passed,,passed,0,96713,5343,0,f0258bf20e1130cb0171224cc592d7e704ff0728b1ccc573bd370d81f8691748
+独立采样 B,cloud,planned,True,passed,,passed,0,124523,7692,0,0033ff2ec8b2e5b7410150f62875f422b702bff4736514a440311be164d1c068
+独立采样 B,cloud,workflow,True,passed,True,passed,0,130893,7692,0,0033ff2ec8b2e5b7410150f62875f422b702bff4736514a440311be164d1c068
+独立采样 B,reef,direct,True,passed,,passed,0,99676,5520,0,308ccf862fc1322a3047e69e1ca2d9a49711e780fa2bac4705a4eba501eda434
+独立采样 B,reef,planned,True,passed,,passed,0,114956,7251,0,16afc3b0425b65beb74acfe66043b50064b02a24adfdec26d5468e731ba715f3
+独立采样 B,reef,workflow,True,passed,True,passed,0,119099,7251,0,16afc3b0425b65beb74acfe66043b50064b02a24adfdec26d5468e731ba715f3
+独立采样 B,lift,direct,True,passed,,passed,0,84476,4723,0,2f8ad7b38a4c72c0fb7480be7b1699001e05ffdb096096adbc17918a03e39753
+独立采样 B,lift,planned,True,passed,,passed,0,98549,6444,0,5ad22da51d4d07142f664e29c59e974fd82db3065e551af097d57aad92dd566b
+独立采样 B,lift,workflow,True,passed,True,passed,0,102195,6444,0,5ad22da51d4d07142f664e29c59e974fd82db3065e551af097d57aad92dd566b
+独立采样 B,river,direct,True,passed,,passed,0,79541,4546,0,d2602d238050e7d2fbf9c4a017eb2d3333d7894c471d50e3efe6f35e8ed53db9
+独立采样 B,river,planned,True,passed,,passed,0,102363,6595,0,c4a49a19d77e808558e14e94f79587e8c78a473fadca5cea97b6442d7636ea4e
+独立采样 B,river,workflow,True,passed,True,passed,0,106317,6595,0,c4a49a19d77e808558e14e94f79587e8c78a473fadca5cea97b6442d7636ea4e
+独立采样 B,grove,direct,True,passed,,passed,0,91287,5121,0,36c73664156b3097c0bb8c2a5ad0a8806b1247d897f1e053516e2411a2ac4f17
+独立采样 B,grove,planned,True,passed,,passed,0,110291,6982,0,0e823b97fefb9765733e5c3da5cb9c6d0fb992c7eb41edec0af379ce47c6d92e
+独立采样 B,grove,workflow,True,passed,True,passed,0,117267,6982,0,0e823b97fefb9765733e5c3da5cb9c6d0fb992c7eb41edec0af379ce47c6d92e
+独立采样 B,loom,direct,True,passed,,passed,0,77223,4375,0,ec80cec232d9f84db5981baaa17f58e37d0c24a0b76038520ee190f91af0fc50
+独立采样 B,loom,planned,True,passed,,passed,0,89309,5981,0,75dc9501bd1d2eb9406a5e3020980d57dcfe19cfb8d81f3d20b2e166b851f858
+独立采样 B,loom,workflow,True,passed,True,passed,0,96164,5981,0,75dc9501bd1d2eb9406a5e3020980d57dcfe19cfb8d81f3d20b2e166b851f858
+独立采样 B,lantern,direct,True,passed,,passed,0,85799,4806,0,52ee9e8f967914bc894d8c0122c6f0de0dd63199fa3a49688fd82db6b19e482e
+独立采样 B,lantern,planned,True,passed,,passed,0,100117,6461,0,0cd85840ba2d2a9d8256482795ce432cb96507bf02cf86a87994aa0d0fccbb03
+独立采样 B,lantern,workflow,True,passed,True,passed,0,103227,6461,0,0cd85840ba2d2a9d8256482795ce432cb96507bf02cf86a87994aa0d0fccbb03
+独立采样 B,tide,direct,True,passed,,passed,0,79734,4567,0,f6c154aa68984b80d857eea958b424d1843f42f1a1a99ae285781107174a18a9
+独立采样 B,tide,planned,True,passed,,passed,0,108671,6972,0,78084a916dc85b9e8e45f9cace44b310a368bc92cced49664dac840fa1e2e7e3
+独立采样 B,tide,workflow,True,passed,True,passed,0,112036,6972,0,78084a916dc85b9e8e45f9cace44b310a368bc92cced49664dac840fa1e2e7e3
+独立采样 B,orbit,direct,True,passed,,passed,0,91208,5100,0,09ab4289846e4e6db766c70579c8081f1ae31a498ce28f31f3840ac5529aa1d8
+独立采样 B,orbit,planned,True,passed,,passed,0,100914,6482,0,9375a073f6aaa4852bbd3c557bdd4eb3a56807f2bc44001bdd608beb1e6bf193
+独立采样 B,orbit,workflow,True,passed,True,passed,0,105764,6482,0,9375a073f6aaa4852bbd3c557bdd4eb3a56807f2bc44001bdd608beb1e6bf193
+独立采样 B,track,direct,True,passed,,passed,0,100078,5551,0,d8986bf6ed4fcab8162db41418aca477d691477e64d3f8868e4f39b772cfcd0c
+独立采样 B,track,planned,True,passed,,passed,0,101667,6679,0,f849ff8777858a9e054969607353f4900e85e8f0033b872cee9d0c3a20c2ff83
+独立采样 B,track,workflow,True,passed,True,passed,0,104767,6679,0,f849ff8777858a9e054969607353f4900e85e8f0033b872cee9d0c3a20c2ff83
+独立采样 B,wind,direct,True,passed,,passed,0,87191,4916,0,6dea184df42e80d7489026b56dcead749fa72427ecc30bf242993c524be3e6ef
+独立采样 B,wind,planned,True,passed,,passed,0,111600,7091,0,249e08f8fffaa27e2d57b52291e7a8f34620180dfeb5c603004bfd2cab0cad7c
+独立采样 B,wind,workflow,True,passed,True,passed,0,119451,7091,0,249e08f8fffaa27e2d57b52291e7a8f34620180dfeb5c603004bfd2cab0cad7c

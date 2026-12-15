@@ -56,6 +56,10 @@ def stage(job, result, folder, sprite):
     client=store()
     for name,body in data.items():
         for retry in range(3):
+            with connect() as db:
+                if not db.execute("SELECT 1 FROM generation_jobs WHERE "+OWNER,
+                                  (job["id"],job["run_id"])).fetchone():
+                    raise LabError("lease_lost")
             try:
                 client.put_object(BUCKET,prefix+name,io.BytesIO(body),len(body),content_type=specs[name]["type"])
                 read_object(client,prefix+name,specs[name])
@@ -70,7 +74,7 @@ def stage(job, result, folder, sprite):
               "ms":round((time.monotonic()-start)*1000),"tokens":0,"revision":result["attempt"]}
     evidence={"manifest":digest(data["manifest.json"]),"verdict":"pass","bundle":report["bundle_hash"],
               "observations":report["observations"],"sprite_drawn":report.get("spriteDrawn"),
-              "revision":result["attempt"],"checks":spec["checks"],"design":spec}
+              "visual":report.get("visual"),"revision":result["attempt"],"checks":spec["checks"],"design":spec}
     with connect() as db:
         if job.get("target"):
             source_game(db,job,lock=True)
@@ -139,7 +143,7 @@ def recover(job,folder,sprite):
     return True
 
 
-def execute(job):
+def execute(job,register_interrupt=None):
     job_id=job["id"]
     folder=folder_for(job_id,job["run_id"])
     folder.mkdir(parents=True,exist_ok=True)
@@ -185,6 +189,8 @@ def execute(job):
         def ask(self,*args):
             if not self.client:
                 self.client=Responses(os.environ.get("PLAYGROUND_ALLOW_HTTP_FOR"))
+                if register_interrupt:
+                    register_interrupt(self.client.interrupt)
                 self.client.usage=self.usage
                 self.client.reserve=lambda: reserve(job)
                 self.client.on_retry=lambda: event(job,"backoff","模型网关暂时不可用，2 秒后重试一次")
@@ -224,13 +230,21 @@ def execute(job):
                 note="桌面和触屏的胜负、分数、重玩检查通过"
                 if sprite:
                     note+="，已检测到图片绘制"
+            elif report["verdict"]=="runner_failure":
+                note="验证环境异常，已停止自动修改代码"
             else:
                 note="试玩未通过 · "+str(report["issues"][0])[:110]
         cp=snapshot(job,folder,contract,target,current)
         event(job,step,note,data["ms"],tokens,revision,cp)
+        if step=="verify" and (visual:=report.get("visual")):
+            issues=[f["message"] for f in visual["findings"]]
+            summary="、".join(issues) or ("未发现文字布局问题" if visual["texts"] else "未检测到可评估文字")
+            event(job,"visual",f"检查 {visual['frames']} 帧 · {summary}",attempt=revision)
     result=graph(Model(),"custom",brief,folder,log,sprite=sprite,started=started,
                  base=base,entry=entry,checkpoint=log).invoke(state)
     if result["status"]!="verified":
+        if (result.get("report") or {}).get("verdict")=="runner_failure":
+            raise LabError("isolated_runner_failed")
         raise LabError("verification_failed")
     started("upload",result["attempt"])
     stage(job,result,folder,sprite)
@@ -276,21 +290,22 @@ def main():
                 time.sleep(1)
                 continue
             try:
-                with heartbeat(job):
+                with heartbeat(job) as register_interrupt:
                     if job["elapsed"]>=480:
                         raise LabError("job_timeout")
                     signal.alarm(480-job["elapsed"])
                     try:
-                        execute(job)
+                        execute(job,register_interrupt)
                     finally:
                         signal.alarm(0)
                 print(f"job={job['id']} succeeded",flush=True)
             except Exception as exc:
                 code=str(exc) if isinstance(exc,LabError) else type(exc).__name__
-                print(f"job={job['id']} failed code={code}",flush=True)
-                db.execute("""UPDATE generation_jobs SET status='failed',error=%s,error_code=%s,
+                result=db.execute("""UPDATE generation_jobs SET status='failed',error=%s,error_code=%s,
                            completed_at=now(),lease_until=NULL WHERE """+OWNER,
                            (explain(code),code[:64],job["id"],job["run_id"]))
+                outcome="failed code="+code if result.rowcount else "no longer active"
+                print(f"job={job['id']} {outcome}",flush=True)
 
 
 if __name__=="__main__":

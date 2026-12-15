@@ -113,9 +113,11 @@ class Contract(unittest.TestCase):
 
     def test_archived_examples(self):
         packages=list(examples())
-        self.assertEqual(len(packages),4)
+        self.assertEqual(len(packages),9)
         self.assertEqual({version for _,_,(version,_,_) in packages[1:]},
-                         {"8ba9ec61a0867940cec1","dd898e98111ce142b98c","8c9250a091cec1bfd5a5"})
+                         {"8ba9ec61a0867940cec1","dd898e98111ce142b98c","8c9250a091cec1bfd5a5",
+                        "c1283f5fef9b3d4caa8f","f33b61d0b77dc4d79b38","536c0a02ed90dbbbe436",
+                        "d7e0535c04a3d4e8c0e8","c4ec4cc3031fb436b4a7"})
         for game,_,(version,files,data) in packages:
             manifest=json.loads(data["manifest.json"])
             self.assertEqual((manifest["game"],manifest["version"]),(game,version))
