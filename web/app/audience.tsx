@@ -1,11 +1,11 @@
 "use client";
 import {useEffect,useState} from "react";
-import {reactions} from "./activity";
+import {reactions} from "./labels";
 import {send,errorMessage} from "./client-api";
 
 type Reaction=keyof typeof reactions;
 type Metrics=Record<Reaction,number>&{
-  version:string;created_at:string;released_at:string|null;live:boolean;
+  version:string;version_number:number;created_at:string;released_at:string|null;live:boolean;
   opened:number;loaded:number;ready:number;failed:number;started:number|null;
   completed:number;replayed:number;continued:number;
   touch:number;desktop:number;discover:number;recent:number;direct:number;recommended:number;link:number;
@@ -23,17 +23,17 @@ function rate(n:number|null,denominator:number){
   return denominator<10?String(n):n+" · "+Math.round(100*n/denominator)+"%";
 }
 
-function Comparison({game,jobs}:{game:string;jobs?:Record<string,string>}){
+function Comparison({game,jobs,endpoint}:{endpoint:string;game:string;jobs?:Record<string,string>}){
   const [rows,setRows]=useState<Metrics[]>();
   const [error,setError]=useState("");
   const [attempt,reload]=useState(0);
   useEffect(()=>{
     let live=true;
     setError("");
-    send<Metrics[]>("audience",{game_id:game}).then(rows=>{if(live)setRows(rows);})
+    send<Metrics[]>(endpoint,{game_id:game}).then(rows=>{if(live)setRows(rows);})
       .catch(e=>{if(live)setError(errorMessage(e));});
     return ()=>{live=false;};
-  },[game,attempt]);
+  },[game,attempt,endpoint]);
   return <div className="comparison">
     <div className="between">
       <small>同一标签页按版本去重。每项分母少于 10 时仅显示次数。</small>
@@ -43,19 +43,19 @@ function Comparison({game,jobs}:{game:string;jobs?:Record<string,string>}){
       rows.length===0?<small>作品首次发布后可查看数据。</small>:<>
       <div className="audienceScroll" tabIndex={0} aria-label="游玩数据对比表">
         <table>
-          <thead><tr><th>版本</th><th>打开</th><th>清单加载</th><th>就绪</th><th>开玩</th><th>结束</th>
+          <thead><tr><th>版本</th><th>打开</th><th>加载</th><th>就绪</th><th>开玩</th><th>结束</th>
             <th>重玩</th><th>下一款</th><th>异常</th></tr></thead>
           <tbody>{rows.map(r=><tr key={r.version}>
-            <th>{r.live&&<span className="cyan">线上 · </span>}{r.version.slice(0,8)}</th>
+            <th>{r.live&&<span className="cyan">线上 · </span>}{jobs?"第 "+r.version_number+" 版":r.version.slice(0,8)}</th>
             <td>{r.opened}</td><td>{rate(r.loaded,r.opened)}</td><td>{rate(r.ready,r.opened)}</td>
             <td>{rate(r.started,r.ready)}</td><td>{rate(r.completed,r.ready)}</td>
             <td>{rate(r.replayed,r.ready)}</td><td>{rate(r.continued,r.completed)}</td><td>{r.failed}</td>
           </tr>)}</tbody>
         </table>
       </div>
-      <small>清单和就绪按打开次数计算，开玩、结束和重玩按就绪次数计算，下一款按结束次数计算。旧版本可能未采集开玩信号。</small>
+      <small>加载和就绪按打开次数计算，开玩、结束和重玩按就绪次数计算，下一款按结束次数计算。旧版本可能未采集开玩信号。</small>
       {rows.map(r=><section className="audienceRow" key={r.version}>
-        <div className="row wrap"><b>{r.version.slice(0,8)}</b>
+        <div className="row wrap"><b>{jobs?"第 "+r.version_number+" 版":r.version.slice(0,8)}</b>
           <small>{new Date(r.released_at||r.created_at).toLocaleDateString("zh-CN")}</small>
           <small>触屏 {r.touch} · 桌面 {r.desktop}</small></div>
         <small>发现 {r.discover} · 最近 {r.recent} · 推荐 {r.recommended} · 直达 {r.direct} · 受限链接 {r.link}</small>
@@ -70,10 +70,10 @@ function Comparison({game,jobs}:{game:string;jobs?:Record<string,string>}){
     </>}
   </div>;
 }
-export function Audience({game,jobs,count}:{game:string;jobs?:Record<string,string>;count?:number}){
+export function Audience({game,jobs,count,endpoint="audience"}:{endpoint?:string;game:string;jobs?:Record<string,string>;count?:number}){
   const [open,setOpen]=useState(false);
   return <details className="audience" onToggle={e=>setOpen(e.currentTarget.open)}>
     <summary>游玩数据与反馈{count!==undefined?" · "+count+" 条":""}</summary>
-    {open&&<Comparison key={game} game={game} jobs={jobs}/>}
+    {open&&<Comparison endpoint={endpoint} key={game} game={game} jobs={jobs}/>}
   </details>;
 }

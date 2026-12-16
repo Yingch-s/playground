@@ -7,10 +7,12 @@ from http.client import HTTPConnection
 from http.cookies import SimpleCookie
 from uuid import uuid4
 
-from services import WEB_PORT, connect
+from services import ADMIN_PORT, WEB_PORT, connect
 
 HOST = f"127.0.0.1:{WEB_PORT}"
 ORIGIN = "http://" + HOST
+ADMIN_HOST = f"admin.localhost:{ADMIN_PORT}"
+ADMIN_ORIGIN = "http://" + ADMIN_HOST
 
 
 class Authentication(unittest.TestCase):
@@ -36,13 +38,21 @@ class Authentication(unittest.TestCase):
         with connect() as db:
             for email in (self.email, self.other):
                 db.execute("DELETE FROM users WHERE email = %s", (email,))
-                db.execute("DELETE FROM auth_attempts WHERE bucket = %s",
-                           (hashlib.sha256(("email:" + email).encode()).digest(),))
+                for prefix in ("email:","admin:email:"):
+                    db.execute("DELETE FROM auth_attempts WHERE bucket = %s",
+                               (hashlib.sha256((prefix+email).encode()).digest(),))
 
-    def call(self, path, expected=200, payload=None, cookie="", method=None, origin=ORIGIN,
-             direct=False, marker=True, html=False):
-        conn = HTTPConnection("api" if direct else "web", 8000 if direct else 3000, timeout=12)
-        headers = {"Host": HOST}
+    def call(self, path, expected=200, payload=None, cookie="", method=None, origin=None,
+             direct=False, marker=True, html=False, management=None, host=None, account=None):
+        if management is None:
+            management = path.startswith("/api/admin/")
+        if origin is None:
+            origin = ADMIN_ORIGIN if management else ORIGIN
+        dest = "admin" if management else "api" if direct else "web"
+        conn = HTTPConnection(dest, 3000 if dest=="web" else 8000, timeout=12)
+        headers = {"Host": host or (ADMIN_HOST if management else HOST)}
+        if account:
+            headers["X-Playground-Account"] = account
         if cookie:
             headers["Cookie"] = cookie
         if payload is not None:
@@ -79,6 +89,99 @@ class Authentication(unittest.TestCase):
         self.assertTrue(int(record["max-age"]) > 0)
         self.assertFalse(record.value in json.dumps(result))
         return "pg_session=" + record.value
+
+    def admin_login(self, email=None, cookie=""):
+        email=email or self.other
+        result,headers=self.call("/api/admin/auth/login",200,
+                                {"email":email,"password":self.password},cookie)
+        self.assertEqual(result["user"]["role"],"maintainer")
+        record=SimpleCookie(headers["Set-Cookie"])["pg_admin_session"]
+        self.assertTrue(record["httponly"])
+        self.assertEqual(record["samesite"].lower(),"strict")
+        self.assertFalse(record["domain"])
+        self.assertEqual(int(record["max-age"]),8*3600)
+        self.assertNotIn(record.value,json.dumps(result))
+        return "pg_admin_session="+record.value
+
+    def test_nickname_avatar_and_active_credentials(self):
+        credentials={"email":self.email,"password":self.password}
+        for bad in ("a","_·_","玩家@站外"):
+            self.call("/api/auth/register",422,{**credentials,"nickname":bad})
+        user,headers=self.call("/api/auth/register",201,{**credentials,"nickname":"晴空果冻"})
+        self.assertEqual(user["user"]["display_name"],"晴空果冻")
+        token=headers.get("Set-Cookie").split(";")[0]
+        self.call("/api/profile",422,{"author":"新昵称","avatar":7},token,"PUT")
+        self.call("/api/profile",200,{"author":"新昵称","avatar":3},token,"PUT")
+        other=self.sign(login=True)
+        current=self.call("/api/auth/me",cookie=other)[0]["user"]
+        self.assertEqual((current["display_name"],current["avatar"]),("新昵称",3))
+        self.assertFalse(current["portfolio_enabled"])
+        self.call("/api/auth/logout-others",403,{"current_password":"typo"},token)
+        _,headers=self.call("/api/auth/logout-others",200,{"current_password":self.password},token)
+        new=headers.get("Set-Cookie").split(";")[0]
+        self.assertNotIn(new,(token,other))
+        for old in (token,other):
+            self.assertIsNone(self.call("/api/auth/me",cookie=old)[0]["user"])
+        self.assertEqual(self.call("/api/auth/me",cookie=new)[0]["user"]["id"],current["id"])
+
+    def test_password_invalidates_sessions_in_both_sites(self):
+        player=self.sign()
+        self.sign(email=self.other)
+        with connect() as db:
+            db.execute("UPDATE users SET role='maintainer' WHERE email=%s",(self.other,))
+        admin=self.admin_login()
+        for base,token,other,email in (("/api/auth/",player,self.sign(login=True),self.email),
+                ("/api/admin/auth/",admin,self.admin_login(),self.other)):
+            secret=secrets.token_urlsafe(24)
+            payload=dict(current_password=self.password,new_password=secret,confirm_password=secret)
+            self.call(base+"password",401,payload)
+            self.call(base+"password",403,payload,token,marker=False)
+            self.call(base+"password",403,{**payload,"current_password":"wrong"},token)
+            self.call(base+"password",422,{**payload,"confirm_password":"wrong"},token)
+            self.call(base+"password",422,{**payload,"new_password":"short","confirm_password":"short"},token)
+            self.assertTrue(self.call(base+"me",cookie=other)[0]["user"])
+            result,headers=self.call(base+"password",200,payload,token)
+            self.assertNotIn(secret,json.dumps(result))
+            new=headers.get("Set-Cookie").split(";")[0]
+            self.assertNotIn(new,(token,other))
+            for old in (token,other):
+                self.assertIsNone(self.call(base+"me",cookie=old)[0]["user"])
+            self.assertEqual(self.call(base+"me",cookie=new)[0]["user"]["email"],email)
+            self.call(base+"login",401,{"email":email,"password":self.password})
+            self.call(base+"login",200,{"email":email,"password":secret})
+
+    def test_stale_tabs_cannot_send_work_or_sign_out_another_account(self):
+        token = self.sign()
+        other = self.sign(email=self.other)
+        expected = self.call("/api/auth/me", cookie=token)[0]["user"]["id"]
+        self.call("/api/create", cookie=token, account=expected)
+        self.call("/api/create/draft",401,{"prompt":"我的创意"},other,"PUT",account=expected)
+        self.call("/api/auth/logout",401,{},other,account=expected)
+        self.assertIsNone(self.call("/api/create",cookie=other)[0]["draft"])
+        with connect() as db:
+            db.execute("UPDATE users SET role='maintainer' WHERE email=%s",(self.other,))
+        admin=self.admin_login()
+        self.call("/api/admin/desk",401,cookie=admin,account=expected)
+        self.call("/api/admin/auth/logout",401,{},admin,account=expected)
+        active=self.call("/api/admin/desk",cookie=admin)[0]["operator"]["id"]
+        self.call("/api/admin/desk",cookie=admin,account=active)
+
+    def test_password_rate_limit(self):
+        token=self.sign()
+        for i in range(7):
+            self.call("/api/auth/logout-others",403 if i<6 else 429,{"current_password":"incorrect"},token)
+        self.assertTrue(self.call("/api/auth/me",cookie=token)[0]["user"])
+
+    def test_draft_save_requires_current_revision_and_is_retry_safe(self):
+        token=self.sign()
+        path="/api/create/draft"
+        one={"prompt":"第一份创意","base_updated_at":None}
+        first=self.call(path,200,one,token,"PUT")[0]
+        self.assertEqual(first,self.call(path,200,one,token,"PUT")[0])
+        self.call(path,409,{**one,"prompt":"来自另一页面"},token,"PUT")
+        self.assertEqual(first,self.call("/api/create",cookie=token)[0]["draft"])
+        self.call(path,200,{"prompt":"第二份创意","base_updated_at":first["updated_at"]},token,"PUT")
+        self.call(path,409,{"prompt":"旧页面","base_updated_at":first["updated_at"]},token,"PUT")
 
     def test_registration_and_validation(self):
         self.call("/api/auth/register", 422, {"email": "bad", "password": self.password})
@@ -140,14 +243,17 @@ class Authentication(unittest.TestCase):
         self.assertIsNone(self.call("/api/create", cookie=second)[0]["draft"])
         self.call("/api/create/draft", 422, {"prompt": "x"*601}, first, "PUT")
         self.call("/api/create/draft", 422, {"prompt": "y", "user_id": 1}, second, "PUT")
-        self.call("/api/admin/overview", 403, cookie=first)
+        self.call("/api/admin/overview", 401, cookie=first)
         with connect() as db:
             db.execute("UPDATE users SET role='maintainer' WHERE email=%s", (self.email,))
-        self.call("/api/admin/overview", cookie=first)
-        self.call("/api/admin/overview", 403, cookie=second)
+        self.call("/api/admin/overview",401,cookie=first)
+        self.call("/api/create",401,cookie=first)
+        admin=self.admin_login(self.email)
+        self.call("/api/admin/overview",cookie=admin)
+        self.call("/api/admin/overview",401,cookie=second)
         with connect() as db:
             db.execute("UPDATE users SET role='creator' WHERE email=%s", (self.email,))
-        self.call("/api/admin/overview", 403, cookie=first)
+        self.call("/api/admin/overview", 401, cookie=admin)
 
     def test_edit_requires_owned_version(self):
         owner=self.sign()
@@ -156,8 +262,22 @@ class Authentication(unittest.TestCase):
         self.call("/api/jobs",404,{**payload,"base_job_id":str(uuid4())},owner)
         self.call("/api/jobs",422,{**payload,"source":"untrusted"},owner)
 
+    def test_creator_messages_do_not_expose_historical_diagnostics(self):
+        from presentation import creator_detail
+        raw = dict(status="failed",error_code="model_http_401",error="请检查密钥",retry_upload=False,
+            events=[dict(step=k,message="试玩未通过 · manifest.json",tokens=232) for k in
+                    ("verify","repair","edit","unknown")],
+            visual=dict(frames=13, texts=2, findings=[dict(kind="small",message="debug",bounds=[2,3])]))
+        result=creator_detail(raw)
+        self.assertIn("稍后重试",result["error"])
+        self.assertEqual(result["events"][0]["state"],"problem")
+        self.assertEqual(result["events"][1]["step"],"repair")
+        for term in ("tokens","manifest.json","密钥","debug","bounds","http_401"):
+            self.assertNotIn(term,str(result))
+
     def test_legacy_edit_error(self):
-        owner, admin = self.sign(), self.sign(email=self.other)
+        owner = self.sign()
+        self.sign(email=self.other)
         with connect() as db:
             db.execute("UPDATE users SET role='maintainer' WHERE email=%s", (self.other,))
             job = db.execute("""INSERT INTO generation_jobs(owner_id,request_id,prompt,status,step,error_code,error)
@@ -167,9 +287,12 @@ class Authentication(unittest.TestCase):
             item = self.call("/api/jobs/"+str(job), cookie=owner)[0]
             self.assertIn("修改格式", item["error"])
             self.assertNotIn("试玩", item["error"])
-            desk = self.call("/api/admin/desk", cookie=admin)[0]
+            desk = self.call("/api/admin/desk", cookie=self.admin_login())[0]
             record = next(j for j in desk["jobs"] if j["id"] == str(job))
-            self.assertEqual(record["error"], item["error"])
+            self.assertIn("修改格式",record["error"])
+            self.assertNotIn("error_code",item)
+            self.assertNotIn("tokens",item)
+            self.assertNotIn("prefix",item)
             with connect() as db:
                 saved = db.execute("SELECT error FROM generation_jobs WHERE id=%s", (job,)).fetchone()
                 self.assertEqual(saved["error"], "试玩未通过")
@@ -239,12 +362,13 @@ class Authentication(unittest.TestCase):
     def test_admin_version_boundaries(self):
         from test_contract import incomplete_game, hidden, CONTENT, API
         owner = self.sign()
-        maintainer = self.sign(email=self.other)
+        self.sign(email=self.other)
         self.call("/api/admin/desk",401)
-        self.call("/api/admin/desk",403,cookie=owner)
+        self.call("/api/admin/desk",401,cookie=owner)
         with connect() as db:
             actor=db.execute("UPDATE users SET role='maintainer' WHERE email=%s RETURNING id",
                              (self.other,)).fetchone()["id"]
+        maintainer=self.admin_login()
         with incomplete_game() as (game,prefix):
             version=prefix.split("/")[2]
             target={"game_id":game,"version":version}
@@ -253,7 +377,7 @@ class Authentication(unittest.TestCase):
             try:
                 for path,payload in (("actions",cmd),("inspect",target),("retry",{"job_id":str(uuid4()),"reason":"异常"})):
                     self.call("/api/admin/"+path,401,payload)
-                    self.call("/api/admin/"+path,403,payload,owner)
+                    self.call("/api/admin/"+path,401,payload,owner)
                 self.call("/api/admin/actions",403,cmd,maintainer,marker=False)
                 self.call("/api/admin/actions",422,{**cmd,"reason":" "},maintainer)
                 inspect=self.call("/api/admin/inspect",200,target,maintainer)[0]
@@ -297,20 +421,82 @@ class Authentication(unittest.TestCase):
                 db.execute("DELETE FROM generation_jobs WHERE owner_id=%s",(uid,))
 
     def test_page_permissions(self):
-        for page in ("create", "admin"):
-            body, headers = self.call("/" + page, 307, html=True)
-            self.assertEqual(headers.get("Location"), "/?auth=" + page)
-            self.assertNotIn("今天想做什么游戏", body)
-        live = self.sign()
-        page, _ = self.call("/create", cookie=live, html=True)
-        self.assertIn("今天想做什么游戏", page)
-        _, headers = self.call("/admin", 307, cookie=live, html=True)
-        self.assertEqual(headers.get("Location"), "/?notice=denied")
+        body, headers = self.call("/create",307,html=True)
+        self.assertEqual(headers.get("Location"),"/?auth=create")
+        job=str(uuid4())
+        for path,location in (("library=1","library"),("job="+job,"create&job="+job),
+              ("job=https%3A%2F%2Fexample.com&next=evil","create")):
+            _,redirect=self.call("/create?"+path,307,html=True)
+            self.assertEqual(redirect.get("Location"),"/?auth="+location)
+        self.assertNotIn("今天想做什么游戏",body)
+        live=self.sign()
+        self.assertIn("今天想做什么游戏",self.call("/create",cookie=live,html=True)[0])
+        self.call("/admin",404,cookie=live,html=True)
+        self.call("/api/auth/logout",204,{},live)
+        self.call("/create",307,cookie=live,html=True)
+
+    def test_console_has_its_own_host_and_routes(self):
+        player=self.sign()
+        _,headers=self.call("/reviews",303,cookie=player,html=True,management=True)
+        self.assertEqual(headers.get("location"),"/login?next=reviews")
+        _,headers=self.call("/login",html=True,management=True)
+        self.assertIn("frame-ancestors 'none'",headers.get("Content-Security-Policy",""))
+        self.assertIn("no-store",headers.get("Cache-Control",""))
+        self.call("/login",400,management=True,host=HOST)
+        self.call("/api/admin/desk",400,host=HOST)
+        for direct in (True,False):
+            self.call("/api/admin/desk",404,direct=direct,management=False)
+            self.call("/api/admin/auth/login",404,{},direct=direct,management=False)
+            self.call("/api/admin/reviews/"+str(uuid4())+"/preview",404,{},direct=direct,management=False)
+        for path,payload in [("/api/auth/register",{}),("/api/jobs",None),("/api/profile",{}),
+                             ("/api/auth/login",{}),("/api/admin/auth/register",{}),("/games/sky-post",None)]:
+            self.call(path,404,payload,management=True)
+        self.call("/games",303,html=True,management=True)
+        self.call("/api/admin/auth/login",401,{"email":self.email,"password":self.password})
+
+    def test_separate_session_scope_and_independent_logout(self):
+        player=self.sign()
+        old=self.sign(email=self.other)
         with connect() as db:
-            db.execute("UPDATE users SET role='maintainer' WHERE email=%s", (self.email,))
-        self.assertIn("注册账号", self.call("/admin", cookie=live, html=True)[0])
-        self.call("/api/auth/logout", 204, {}, live)
-        self.call("/create", 307, cookie=live, html=True)
+            db.execute("UPDATE users SET role='maintainer' WHERE email=%s",(self.other,))
+        payload={"email":self.other,"password":self.password}
+        self.call("/api/auth/login",401,payload)
+        self.call("/api/admin/auth/login",403,payload,origin=ORIGIN)
+        self.call("/api/admin/auth/login",403,payload,marker=False)
+        admin=self.admin_login()
+        self.call("/api/admin/desk",401,cookie=old.replace("pg_session","pg_admin_session"))
+        self.call("/api/admin/desk",401,cookie=player)
+        self.call("/api/create",401,cookie=admin.replace("pg_admin_session","pg_session"))
+        self.call("/api/admin/auth/logout",403,{},admin,origin=ORIGIN)
+        both=player+"; "+admin
+        self.call("/api/create",cookie=both)
+        console=self.call("/api/admin/desk",cookie=both)[0]
+        self.assertEqual(len(console["trend"]["week"]),7)
+        self.assertEqual(len(console["trend"]["today"]),12)
+        self.assertEqual(console["trend"]["week"][-1]["total"],
+                         sum(p["total"] for p in console["trend"]["today"]))
+        self.call("/api/auth/logout",204,{},both)
+        self.call("/api/admin/desk",cookie=admin)
+        self.call("/api/create",401,cookie=player)
+        again=self.sign(login=True)
+        self.call("/api/admin/auth/logout",204,{},admin+"; "+again)
+        self.call("/api/admin/desk",401,cookie=admin)
+        self.call("/api/create",cookie=again)
+
+    def test_console_session_rotation_and_revocation(self):
+        self.sign(email=self.other)
+        with connect() as db:
+            db.execute("UPDATE users SET role='maintainer' WHERE email=%s",(self.other,))
+        admin=self.admin_login()
+        fresh=self.admin_login(cookie=admin)
+        self.call("/api/admin/desk",401,cookie=admin)
+        self.call("/api/admin/desk",cookie=fresh)
+        self.call("/api/admin/review-policy",403,{"automatic":False,"revision":0},fresh,origin=ORIGIN)
+        with connect() as db:
+            db.execute("""UPDATE sessions SET expires_at=now() WHERE user_id IN
+                         (SELECT id FROM users WHERE email=%s) AND scope='admin'""",(self.other,))
+        self.call("/api/admin/desk",401,cookie=fresh)
+        self.call("/overview",303,cookie=fresh,management=True,html=True)
 
     def test_write_origin_and_throttling(self):
         payload = {"email": self.email, "password": self.password}

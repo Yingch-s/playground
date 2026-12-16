@@ -203,7 +203,7 @@ class Credits(TestCase):
             self.assertEqual(set(info),{"modes","workers","checked_at"})
             self.assertEqual(info["modes"],["demo_http","https"])
             self.assertEqual(info["workers"],2)
-        self.assertTrue(quota.quota({"id":self.owner})["insecure_demo"])
+        self.assertTrue(quota.quota({"id":self.owner})["unencrypted"])
 
     def test_old_games_do_not_retain_implicit_email_names(self):
         schema=Path("schema.sql").read_text()

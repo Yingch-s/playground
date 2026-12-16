@@ -19,6 +19,9 @@ x-origins: &origins
   PLAYGROUND_GAME_ORIGIN: ${PLAYGROUND_GAME_ORIGIN:-unconfigured}
 
 services:
+  admin:
+    profiles: [private-admin]
+    ports: !reset []
   site-link:
     <<: *connector
     networks: [site]

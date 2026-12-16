@@ -36,6 +36,17 @@ def stage(job, result, folder, sprite):
     if digest(cover) != report["frames"]["live"]["sha256"]:
         raise LabError("cover_mismatch")
     data["cover.png"] = cover
+    # Offer extra frames only when their bytes match this run's browser evidence.
+    for frame in ("start","win"):
+        path=folder/str(result["attempt"])/(frame+".png")
+        expected=report["frames"].get(frame,{}).get("sha256")
+        if not expected or not path.is_file() or expected==digest(cover):
+            continue
+        alternative=path.read_bytes()
+        if digest(alternative)!=expected:
+            raise LabError("cover_mismatch")
+        if len(data)<23 and sum(map(len,data.values()))+len(alternative)<8*1024*1024-16384:
+            data["cover-"+frame+".png"]=alternative
     def describe(name, body):
         return {"type":MIME[Path(name).suffix],"size":len(body),"sha256":digest(body)}
     specs = {n:describe(n,b) for n,b in data.items()}
@@ -140,6 +151,9 @@ def recover(job,folder,sprite):
     target.mkdir(exist_ok=True)
     for file in (origin/"spec.json",path/"checks.json",path/"live.png",path/"game.js"):
         (folder/file.relative_to(origin)).write_bytes(file.read_bytes())
+    for frame in ("start.png","win.png"):
+        if (path/frame).is_file():
+            (target/frame).write_bytes((path/frame).read_bytes())
     change(job,"step='upload'")
     event(job,"reuse","已核对上次通过验证的游戏包，无需重新调用模型")
     stage(job,{"attempt":rev,"spec":spec,"source":source,"report":report},folder,sprite)

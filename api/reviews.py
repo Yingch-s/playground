@@ -1,20 +1,22 @@
 """Moderated releases. Author drafts and public version pointers stay independent."""
 import hashlib
 import json
+import re
 import secrets
 from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from psycopg.types.json import Jsonb
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
-from auth import protect_mutations, require_maintainer, require_user, session_hash
+from auth import protect_admin_mutations, protect_mutations, require_maintainer, require_user, session_hash
 from roles import actor_lock
 from creation import check_text, verified
-from services import CONTENT_ORIGIN, connect, read_object, store
+from services import COVERS, CONTENT_ORIGIN, connect, read_object, store
 
 router = APIRouter(prefix="/api", dependencies=[Depends(protect_mutations)])
+admin_router = APIRouter(prefix="/api", dependencies=[Depends(protect_admin_mutations)])
 
 
 class Fields(BaseModel):
@@ -25,8 +27,23 @@ class Profile(Fields):
     author: str = Field(min_length=2, max_length=24, pattern=r"^[\p{L}\p{N} _·-]+$")
 
 
+class ProfileChange(Profile):
+    avatar: int | None = Field(default=None, strict=True, ge=0, le=6)
+    portfolio_enabled: StrictBool | None = None
+
+
+class Artwork(Fields):
+    frame: Literal["live","start","win"] = "live"
+    x: int = Field(default=50, ge=0, le=100, strict=True)
+    y: int = Field(default=50, ge=0, le=100, strict=True)
+    zoom: int = Field(default=100, ge=100, le=180, strict=True)
+
+
 class Submission(Profile):
+    artwork: Artwork | None = None
+    portfolio: StrictBool = False
     request_id: UUID
+    policy_revision: int | None = Field(default=None, ge=0)
     title: str = Field(min_length=1, max_length=40, pattern=r"^[^\x00]*$")
     description: str = Field(min_length=1, max_length=200, pattern=r"^[^\x00]*$")
     tag: str = Field(min_length=1, max_length=12, pattern=r"^[^\x00]*$")
@@ -42,6 +59,34 @@ class Decision(Fields):
     note: str = Field(default="", max_length=240, pattern=r"^[^\x00]*$")
 
 
+class PolicyChange(Fields):
+    reason: str = Field(default="",max_length=160,pattern=r"^[^\x00]*$")
+    automatic: StrictBool
+    revision: int = Field(ge=0)
+
+
+@admin_router.post("/admin/review-policy")
+def set_review_policy(data:PolicyChange, user=Depends(require_maintainer)):
+    with connect() as db:
+        actor_lock(db,user)
+        policy=db.execute("""SELECT enabled_by IS NOT NULL AS automatic,revision
+                             FROM publication_policy WHERE singleton FOR UPDATE""").fetchone()
+        if policy["revision"]!=data.revision:
+            raise HTTPException(409,"审批方式已变更，请刷新后重新确认。")
+        if policy["automatic"]==data.automatic:
+            return policy
+        result=db.execute("""UPDATE publication_policy SET enabled_by=%s,revision=revision+1
+                    WHERE singleton RETURNING enabled_by IS NOT NULL AS automatic,revision""",
+                    (user["id"] if data.automatic else None,)).fetchone()
+        action="人工审核 → 自动审批" if data.automatic else "自动审批 → 人工审核"
+        if data.reason:
+            action += " · "+data.reason
+        db.execute("""INSERT INTO maintenance_log(actor,action,reason)
+                      VALUES (%s,'review_policy',%s)""",
+                   (user["id"], f"{action} · 规则 {result['revision']}"))
+        return result
+
+
 def log(db, actor, action, row, reason):
     db.execute("""INSERT INTO maintenance_log(actor,action,reason,game_id,version_id,job_id)
                 VALUES (%s,%s,%s,%s,%s,%s)""",
@@ -49,23 +94,27 @@ def log(db, actor, action, row, reason):
 
 
 def validate_name(name):
+    if (not 2 <= len(name) <= 24 or not re.fullmatch(r"[\w ·-]+", name)
+            or not any(c.isalnum() for c in name)):
+        raise HTTPException(422, "请使用 2 至 24 个文字、数字、空格或连接符，至少包含一个文字或数字。")
     check_text(name)
-    if not any(c.isalnum() for c in name):
-        raise HTTPException(422, "署名至少要包含一个文字或数字。")
 
 
 @router.put("/profile")
-def profile(data: Profile, user=Depends(require_user)):
+def profile(data: ProfileChange, user=Depends(require_user)):
     validate_name(data.author)
     with connect() as db:
-        return db.execute("""UPDATE users SET display_name=%s,nickname_confirmed=true WHERE id=%s
-                          RETURNING display_name""", (data.author,user["id"])).fetchone()
+        return db.execute("""UPDATE users SET display_name=%s, nickname_confirmed=true,
+                          avatar=COALESCE(%s,avatar), portfolio_enabled=COALESCE(%s,portfolio_enabled)
+                          WHERE id=%s AND role='creator'
+                          RETURNING display_name, avatar, portfolio_enabled""",
+                          (data.author,data.avatar,data.portfolio_enabled,user["id"])).fetchone()
 
 
 @router.get("/inbox")
 def inbox(user=Depends(require_user)):
     with connect() as db:
-        return db.execute("""SELECT id,job_id,status,snapshot->>'title' AS title,reason,decided_at
+        return db.execute("""SELECT id,job_id,status,snapshot->>'title' AS title,reason,decided_at,auto_revision
           FROM publication_requests WHERE owner_id=%s AND seen_at IS NULL
           AND status IN ('approved','rejected','outdated') ORDER BY decided_at DESC LIMIT 30""",
           (user["id"],)).fetchall()
@@ -96,7 +145,7 @@ def check_package(row):
         for name,spec in manifest["files"].items():
             read_object(objects, row["prefix"]+name, spec)
     except Exception:
-        raise HTTPException(409,"候选包缺失、内容有变或存储暂不可用。请先检查文件。") from None
+        raise HTTPException(409,"暂时无法确认游戏文件完整，请稍后重试。") from None
 
 
 @router.post("/jobs/{job_id}/review",status_code=201)
@@ -104,9 +153,11 @@ def submit(job_id:UUID, data:Submission, request:Request, user=Depends(require_u
     owner = user["id"]
     validate_name(data.author)
     check_text(data.title, data.description, data.tag, data.controls)
-    snapshot = data.model_dump(exclude={"version","revision","request_id"})
+    snapshot = data.model_dump(exclude={"version","revision","request_id","policy_revision"}, exclude_none=True)
+    if not data.portfolio:
+        snapshot.pop("portfolio",None)
     with connect() as db:
-        db.execute("SELECT id FROM users WHERE id=%s FOR UPDATE",(owner,))
+        profile=db.execute("SELECT portfolio_enabled FROM users WHERE id=%s FOR UPDATE",(owner,)).fetchone()
         previous=db.execute("""SELECT id,job_id,version_id,revision,snapshot,status FROM publication_requests
             WHERE owner_id=%s AND request_id=%s""",(owner,data.request_id)).fetchone()
         if previous:
@@ -115,34 +166,58 @@ def submit(job_id:UUID, data:Submission, request:Request, user=Depends(require_u
                 raise HTTPException(409,"请求编号已用于其他内容。")
             return {"id":previous["id"],"status":previous["status"]}
         row=verified(db,job_id,owner)
+        if data.portfolio and (data.visibility!="public" or not profile["portfolio_enabled"]):
+            raise HTTPException(409,"在账号设置中开启作品集后，可关联公开展示的作品。")
+        if data.artwork and COVERS[data.artwork.frame] not in row["files"]:
+            raise HTTPException(409,"这张封面暂不可用，请重新选择。")
         if row["version_id"]!=data.version or row["revision"]!=data.revision:
             raise HTTPException(409,"作品已变化，请刷新并重新试玩。")
         if db.execute("SELECT 1 FROM publication_requests WHERE game_id=%s AND status='pending'",
                       (row["game_id"],)).fetchone():
             raise HTTPException(409,"这个作品已有待审版本，可在作品页撤回后重新提交。")
         if not db.execute("SELECT 1 FROM users WHERE role='maintainer' AND id<>%s LIMIT 1",(owner,)).fetchone():
-            raise HTTPException(409,"暂无可审核此作品的独立管理员。草稿已保留，请联系平台负责人。")
+            raise HTTPException(409,"发布服务暂时不可用。草稿已保留，请稍后再试或联系平台。")
         if not db.execute("""SELECT 1 FROM preview_grants WHERE session_hash=%s AND game_id=%s
                 AND version_id=%s AND expires_at>now() AND revision=%s AND opened_at IS NOT NULL""",
                 (session_hash(request),row["game_id"],data.version,data.revision)).fetchone():
             raise HTTPException(409,"请先在当前页面试玩这个版本。")
-        row.update(manifest_sha=row["evidence"]["manifest"],
+        # Serialize a mode change against the publication transaction. The policy owner
+        # cannot use automatic review to publish their own work.
+        policy=db.execute("""SELECT p.revision,u.id AS operator FROM publication_policy p
+            LEFT JOIN users u ON u.id=p.enabled_by AND u.role='maintainer'
+            WHERE p.singleton FOR SHARE OF p""").fetchone()
+        if data.policy_revision is not None and data.policy_revision!=policy["revision"]:
+            raise HTTPException(409,"审批方式已改变，请刷新页面后确认发布范围。")
+        automatic=policy["operator"] is not None and policy["operator"]!=owner
+        row.update(job_id=job_id,snapshot=snapshot,manifest_sha=row["evidence"]["manifest"],
                    cover_sha=row["files"].get("cover.png",{}).get("sha256"))
-        check_package(row)
+        if not row["cover_sha"]:
+            raise HTTPException(409,"暂时无法读取游戏封面，请稍后重试。")
+        if not automatic:
+            check_package(row)
         result=db.execute("""INSERT INTO publication_requests
            (owner_id,request_id,job_id,game_id,version_id,revision,manifest_sha,cover_sha,snapshot)
            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id,status""",
            (owner,data.request_id,job_id,row["game_id"],data.version,data.revision,
             row["manifest_sha"],row["cover_sha"],Jsonb(snapshot))).fetchone()
-        log(db,owner,"submit",{**row,"job_id":job_id},"提交发布审核")
+        log(db,owner,"submit",row,"提交发布审核")
+        if automatic:
+            # The same verified bytes, public fields and visibility rules apply to both modes.
+            # Failure rolls back the submission, publication pointer, audit and notification.
+            publish_approved(db,row)
+            result=db.execute("""UPDATE publication_requests SET status='approved',
+                   decided_at=now(),auto_revision=%s
+                   WHERE id=%s AND status='pending' RETURNING id,status""",
+                   (policy["revision"],result["id"])).fetchone()
+            log(db,policy["operator"],"auto_approved",row,f"按规则 {policy['revision']} 自动批准发布")
         return result
 
 
-@router.get("/admin/reviews")
+@admin_router.get("/admin/reviews")
 def queue(user=Depends(require_maintainer)):
     with connect() as db:
         return db.execute("""SELECT r.id,r.job_id,r.game_id,r.version_id,r.status,r.created_at,r.decided_at,
-            r.reason,r.internal_note,r.legacy,r.snapshot,r.cover_sha,r.manifest_sha,
+            r.reason,r.internal_note,r.legacy,r.auto_revision,r.snapshot,r.cover_sha,r.manifest_sha,
             r.owner_id=%s AS own,g.published_version_id AS live_version,
             CASE WHEN g.published_version_id IS NOT NULL THEN
              jsonb_build_object('title',g.title,'description',g.description,'tag',g.tags[1],
@@ -198,7 +273,7 @@ def withdraw(review_id:UUID,user=Depends(require_user)):
     return {"status":"cancelled"}
 
 
-@router.post("/admin/reviews/{review_id}/preview")
+@admin_router.post("/admin/reviews/{review_id}/preview")
 def inspect(review_id:UUID, request:Request,user=Depends(require_maintainer)):
     token=secrets.token_urlsafe(32)
     with connect() as db:
@@ -208,7 +283,7 @@ def inspect(review_id:UUID, request:Request,user=Depends(require_maintainer)):
         db.execute("DELETE FROM review_grants WHERE expires_at<=now()")
         db.execute("""INSERT INTO review_grants(grant_hash,review_id,session_hash,expires_at)
                     VALUES (%s,%s,%s,now()+interval '15 minutes')""",
-                   (hashlib.sha256(token.encode()).digest(),review_id,session_hash(request)))
+                   (hashlib.sha256(token.encode()).digest(),review_id,session_hash(request,admin=True)))
     return {"manifest": f"{CONTENT_ORIGIN}/review/{token}/{row['prefix']}manifest.json"}
 
 
@@ -217,21 +292,25 @@ def publish_approved(db, row):
     check_text(s["title"],s["author"],s["description"],s["tag"],s["controls"])
     validate_name(s["author"])
     check_package(row)
+    art=s.get("artwork") or {}
+    if COVERS.get(art.get("frame","live")) not in row["files"]:
+        raise HTTPException(409,"所选封面不可用。")
     metadata={**row["metadata"],"title":s["title"],"author":s["author"],
-              "description":s["description"],"tags":[s["tag"]],"controls":s["controls"]}
+              "description":s["description"],"tags":[s["tag"]],"controls":s["controls"],"artwork":art}
     db.execute("""UPDATE game_versions SET metadata=%s,released_at=now()
               WHERE game_id=%s AND id=%s""",(Jsonb(metadata),row["game_id"],row["version_id"]))
     db.execute("""UPDATE games SET title=%s,author=%s,description=%s,tags=%s,controls=%s,visibility=%s,
-              featured_rank=CASE WHEN %s='public' THEN featured_rank ELSE NULL END,
+              portfolio_linked=%s,artwork=%s,featured_rank=CASE WHEN %s='public' THEN featured_rank ELSE NULL END,
               status='published',published_at=now(),published_version_id=%s,revision=revision+1 WHERE id=%s""",
               (s["title"],s["author"],s["description"],[s["tag"]],s["controls"],s["visibility"],
+               bool(s.get("portfolio") and s["visibility"]=="public"),Jsonb(art),
                s["visibility"],row["version_id"],row["game_id"]))
     if s["visibility"]=="public":
         db.execute("DELETE FROM share_links WHERE game_id=%s",(row["game_id"],))
     db.execute("DELETE FROM preview_grants WHERE game_id=%s",(row["game_id"],))
 
 
-@router.post("/admin/reviews/{review_id}/decision")
+@admin_router.post("/admin/reviews/{review_id}/decision")
 def decide(review_id:UUID, data:Decision, request:Request, user=Depends(require_maintainer)):
     if data.action=="reject" and len(data.reason)<2:
         raise HTTPException(422,"请填写作者可以据此修改的退回原因。")
@@ -240,7 +319,7 @@ def decide(review_id:UUID, data:Decision, request:Request, user=Depends(require_
         if data.action=="approve":
             ensure_current(row)
             if not db.execute("""SELECT 1 FROM review_grants WHERE review_id=%s AND session_hash=%s
-              AND expires_at>now() AND opened_at IS NOT NULL""",(review_id,session_hash(request))).fetchone():
+              AND expires_at>now() AND opened_at IS NOT NULL""",(review_id,session_hash(request,admin=True))).fetchone():
                 raise HTTPException(409,"请先在当前会话打开待审版本试玩。")
             publish_approved(db,row)
             state="approved"

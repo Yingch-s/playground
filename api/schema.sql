@@ -13,12 +13,19 @@ CREATE TABLE IF NOT EXISTS sessions (
     created_at timestamptz NOT NULL DEFAULT now(),
     expires_at timestamptz NOT NULL
 );
+-- Existing web cookies remain player sessions and can never authorize a console request.
+ALTER TABLE sessions ADD COLUMN IF NOT EXISTS scope text NOT NULL DEFAULT 'player'
+    CHECK (scope IN ('player','admin'));
 CREATE INDEX IF NOT EXISTS sessions_user_idx ON sessions (user_id);
 CREATE INDEX IF NOT EXISTS sessions_expiry_idx ON sessions (expires_at);
 ALTER TABLE users ADD COLUMN IF NOT EXISTS nickname_confirmed boolean NOT NULL DEFAULT false;
 UPDATE users SET display_name='玩家' || left(gen_random_uuid()::text,6)
     WHERE NOT nickname_confirmed AND display_name=left(split_part(email,'@',1),24);
 
+ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar smallint NOT NULL DEFAULT 0 CHECK (avatar BETWEEN 0 AND 6);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS portfolio_enabled boolean NOT NULL DEFAULT false;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS portfolio_id uuid NOT NULL DEFAULT gen_random_uuid();
+CREATE UNIQUE INDEX IF NOT EXISTS unique_portfolio ON users(portfolio_id);
 CREATE TABLE IF NOT EXISTS auth_attempts (
     bucket bytea PRIMARY KEY,
     attempts integer NOT NULL,
@@ -73,6 +80,7 @@ BEGIN
     END IF;
 END $$;
 
+ALTER TABLE game_versions ADD COLUMN IF NOT EXISTS restore_root text;
 ALTER TABLE game_versions ADD COLUMN IF NOT EXISTS quarantined boolean NOT NULL DEFAULT false;
 ALTER TABLE game_versions ADD COLUMN IF NOT EXISTS metadata jsonb NOT NULL DEFAULT '{}';
 ALTER TABLE game_versions ADD COLUMN IF NOT EXISTS released_at timestamptz;
@@ -95,6 +103,16 @@ FROM games g JOIN game_versions v
 WHERE g.status = 'published' AND NOT v.quarantined AND g.visibility='public';
 
 ALTER TABLE games ADD COLUMN IF NOT EXISTS owner_id uuid REFERENCES users(id);
+ALTER TABLE games ADD COLUMN IF NOT EXISTS portfolio_linked boolean NOT NULL DEFAULT false;
+ALTER TABLE games ADD COLUMN IF NOT EXISTS archived boolean NOT NULL DEFAULT false;
+ALTER TABLE games ADD COLUMN IF NOT EXISTS artwork jsonb NOT NULL DEFAULT '{}';
+CREATE OR REPLACE VIEW discovery_cards AS
+SELECT p.*, g.artwork, g.revision,
+   CASE WHEN u.portfolio_enabled AND g.portfolio_linked THEN u.portfolio_id END AS portfolio,
+   CASE WHEN u.portfolio_enabled AND g.portfolio_linked THEN u.avatar END AS author_avatar
+FROM published_games p JOIN games g ON p.id=g.id
+LEFT JOIN users u ON g.owner_id=u.id AND u.role='creator';
+CREATE INDEX IF NOT EXISTS versions_sequence ON game_versions(game_id,created_at,id);
 
 CREATE TABLE IF NOT EXISTS assets (
     id uuid PRIMARY KEY,
@@ -176,6 +194,21 @@ CREATE TABLE IF NOT EXISTS reports (
     resolved_at timestamptz, resolution text,
     FOREIGN KEY(game_id,version_id) REFERENCES game_versions(game_id,id)
 );
+-- Guest support uses a separate private receipt, never an email or an account lookup.
+CREATE TABLE IF NOT EXISTS support_tickets (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    owner_id uuid REFERENCES users(id) ON DELETE CASCADE,
+    receipt_hash bytea UNIQUE NOT NULL CHECK (octet_length(receipt_hash)=32),
+    category text NOT NULL CHECK (category IN ('access','credits','publishing','privacy','closure','other')),
+    message text NOT NULL CHECK (char_length(message) BETWEEN 4 AND 800),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    answered_at timestamptz,
+    answered_by uuid REFERENCES users(id) ON DELETE SET NULL,
+    reply text CHECK (char_length(reply) BETWEEN 2 AND 800),
+    CHECK ((answered_at IS NULL)=(reply IS NULL))
+);
+CREATE INDEX IF NOT EXISTS support_owner ON support_tickets(owner_id,created_at DESC);
+CREATE INDEX IF NOT EXISTS support_pending ON support_tickets(created_at) WHERE answered_at IS NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS reports_open ON reports(reporter,game_id,version_id) WHERE resolved_at IS NULL;
 CREATE TABLE IF NOT EXISTS maintenance_log (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -213,6 +246,16 @@ CREATE TABLE IF NOT EXISTS publication_requests (
 CREATE UNIQUE INDEX IF NOT EXISTS pending_release ON publication_requests(game_id) WHERE status='pending';
 CREATE INDEX IF NOT EXISTS release_history ON publication_requests(game_id,version_id,created_at DESC);
 CREATE INDEX IF NOT EXISTS owner_inbox ON publication_requests(owner_id,decided_at DESC);
+-- A new installation and a restored pre-policy database both start with manual review.
+CREATE TABLE IF NOT EXISTS publication_policy (
+    singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
+    enabled_by uuid REFERENCES users(id) ON DELETE SET NULL,
+    revision integer NOT NULL DEFAULT 0 CHECK (revision>=0)
+);
+INSERT INTO publication_policy DEFAULT VALUES ON CONFLICT DO NOTHING;
+ALTER TABLE publication_requests ADD COLUMN IF NOT EXISTS auto_revision integer
+    CHECK (auto_revision IS NULL OR
+           (auto_revision>0 AND NOT legacy AND status='approved' AND reviewer_id IS NULL));
 CREATE TABLE IF NOT EXISTS review_grants (
     grant_hash bytea PRIMARY KEY CHECK (octet_length(grant_hash)=32),
     review_id uuid NOT NULL REFERENCES publication_requests(id) ON DELETE CASCADE,

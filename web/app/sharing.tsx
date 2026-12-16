@@ -29,7 +29,7 @@ export function ShareButton({name,id,token,restricted=false}:{name:string;id:str
       <div className="accessBody vstack">
         <div className="between"><h2 className="ellipsis">{name}</h2>
           <button type="button" className="icon" aria-label="关闭分享" onClick={()=>ref.current?.close()}><Icon name="close"/></button></div>
-        <p className="dim">{restricted?"仅持链接可玩。收到链接的人也可转发，请只分享给信任的人。":"扫码打开，无需登录。更新通过审核后，这个链接会打开新版。"}</p>
+        <p className="dim">{restricted?"仅凭链接游玩。收到链接的人也可转发，请只分享给信任的人。":"扫码打开，无需登录。发布更新后，这个链接将打开新版本。"}</p>
         {url&&<QRCodeSVG className="shareQR" value={url} size={192} level="M" marginSize={4} title="游戏二维码"/>}
         <input className="entry" ref={input} aria-label="游戏链接" value={url} onFocus={e=>e.currentTarget.select()} readOnly/>
         <div className="row"><button className="primary grow" type="button" onClick={async()=>{
@@ -63,7 +63,7 @@ export function AuthorShare({job}:{job:Job}){
     finally{setBusy(false);}
   }
   return <section className="linkManager vstack">
-    <b>仅持链接可玩 · {link.link_id?"链接有效":"尚未分享"}</b>
+    <b>仅凭链接游玩 · {link.link_id?"链接有效":"尚未分享"}</b>
     <small>{link.token?"请立即复制并妥善保存。离开当前页面后无法再查看这条链接。":
       link.link_id?"之前的链接仍然有效。若忘记地址，可以更换链接。":"生成后可发给朋友。不会出现在公开列表中。"}</small>
     <div className="row wrap">

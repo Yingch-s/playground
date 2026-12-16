@@ -4,6 +4,7 @@ import {useEffect, useRef, useState} from "react";
 import {CreditLine,useCredits} from "./credits";
 import {Icon} from "./shared";
 import {send, RequestError, errorMessage} from "./client-api";
+import {useTextDraft} from "./draft";
 import type {Workspace} from "./session";
 
 const ideas = [
@@ -15,8 +16,8 @@ const ideas = [
 
 export function Studio({draft}: Pick<Workspace, "draft">) {
   const credits=useCredits();
-  const [prompt, setPrompt] = useState(draft?.prompt ?? "");
-  const [saved, setSaved] = useState(prompt);
+  const idea=useTextDraft("idea",draft?.prompt??"",draft?.updated_at??null);
+  const {text:prompt,change:setPrompt}=idea;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [file, setFile] = useState<File>();
@@ -36,13 +37,14 @@ export function Studio({draft}: Pick<Workspace, "draft">) {
   },[file]);
 
   async function generate() {
-    if (busy||credits.blocked) return;
+    if (busy||credits.blocked||idea.missing||!idea.ready) return;
     setBusy(true);
     setError("");
     try {
       request.current ||= crypto.randomUUID();
       if (file && !uploaded.current) uploaded.current = (await send<{id:string}>("assets",file)).id;
       const {id} = await send<{id:string}>("jobs", {prompt, request_id:request.current, asset_id:uploaded.current});
+      idea.clear();
       location.assign("/create?job="+id);
     } catch (err) {
       if (err instanceof RequestError && err.status === 401) location.replace("/?auth=create");
@@ -50,18 +52,6 @@ export function Studio({draft}: Pick<Workspace, "draft">) {
       credits.refresh();
       setBusy(false);
     }
-  }
-
-  async function save() {
-    setBusy(true);
-    setError("");
-    try {
-      const data = await send<{prompt:string}>("create/draft", {prompt}, "PUT");
-      setSaved(data.prompt);
-    } catch (err) {
-      if (err instanceof RequestError && err.status === 401) location.replace("/?auth=create");
-      else setError(errorMessage(err));
-    } finally {setBusy(false);}
   }
 
   return <section className="workshop">
@@ -79,12 +69,12 @@ export function Studio({draft}: Pick<Workspace, "draft">) {
             if (!image) return;
             if (image.size > 5242880 || !["image/png","image/jpeg","image/webp"].includes(image.type))
               return setError("请选择 5 MB 以内的 PNG、JPEG 或 WebP 图片。");
-            setFile(image);
+            setFile(image);idea.image(true);
             setError("");
           }}/>
         {file && thumb && <div className="attachment row">
           <img alt="已选图片" src={thumb}/><small className="ellipsis">{file.name}</small>
-          <button disabled={busy} aria-label="移除图片" onClick={()=>setFile(undefined)}><Icon name="close" size={16}/></button>
+          <button disabled={busy} aria-label="移除图片" onClick={()=>{setFile(undefined);idea.image(false);}}><Icon name="close" size={16}/></button>
         </div>}
         <CreditLine credits={credits}/>
         <div className="between bottomRow wrap">
@@ -95,16 +85,16 @@ export function Studio({draft}: Pick<Workspace, "draft">) {
             setPrompt(choices[Math.floor(Math.random()*choices.length)][1]);
           }}><Icon name="dice" size={17}/>随机灵感</button></div>
           <div className="row launch"><small>{prompt.length}/600</small>
-            <button disabled={busy || prompt===saved || !prompt.trim()} onClick={save}>保存草稿</button>
-            <button className="primary" disabled={busy || !prompt.trim() || !!credits.blocked} onClick={generate}>
+            <button disabled={busy || !idea.saveable} onClick={idea.save}>保存草稿</button>
+            <button className="primary" disabled={busy || !prompt.trim() || !!credits.blocked||idea.missing||!idea.ready} onClick={generate}>
               <Icon name="sparkle" size={17}/>{busy?"提交中…":"生成游戏"}</button>
           </div>
         </div>
       </div>
-      <small role="status" className={error?"formError":""}>
-        {error || (prompt!==saved?"文字尚未保存":saved?"文字草稿已保存，仅你可见":"草稿只保存文字，生成游戏时上传图片")}
-      </small>
-      <div><small>创意文字会发送至模型服务，请勿填写敏感信息。</small></div>
+      {error&&<p role="alert" className="formError">{error}</p>}
+      {idea.notice}
+      {file&&<small>更换页面或刷新后，需要重新选择图片。</small>}
+      <div><small>提交后会将创意文字发送至生成服务，上传图片会用于游戏画面。</small></div>
       <div className="row inspiration wrap">{ideas.map(([name,idea])=>
         <button disabled={busy} key={name} className="linebtn" onClick={()=>setPrompt(idea)}>{name}</button>)}</div>
       <a className="back" href="/create?library=1"><Icon name="stack" size={17}/>查看我的作品</a>

@@ -39,6 +39,7 @@ jobs:
           python -m unittest discover -s scripts -p test_recovery.py
           python agent_lab/bench_play.py "$RUNNER_TEMP/visits.json" --all --repeats 1 --check
           python agent_lab/check_player.py
+          python scripts/check_ui.py --project "$COMPOSE_PROJECT_NAME"
       - name: Race workers with a fresh database and fixed model replies
         run: |
           race=(docker compose -p playground-ci-race -f compose.yaml -f compose.recovery.yaml)

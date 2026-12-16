@@ -12,7 +12,7 @@ export async function generateMetadata({params}:{params:Promise<{id:string}>}):P
   const title=game.title+" · Playground";
   const description=game.author+" 创作 · "+game.description;
   const url=game.site_origin+"/play/"+game.id;
-  const image=new URL("cover.png",game.manifest).href;
+  const image=game.share_cover||game.cover;
   return {title,description,alternates:{canonical:url},
     openGraph:{type:"website",siteName:"Playground",title,url,description,images:[{url:image,alt:game.title}]},
     twitter:{card:"summary_large_image",title,description,images:[image]}};

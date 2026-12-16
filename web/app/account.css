@@ -15,7 +15,22 @@ dialog.access{padding:0;border-radius:24px;background:#0e182b;border:1px solid #
 .access .primary{min-height:44px;margin-top:5px}
 .formError{color:#ffabac;font-size:14px}
 .account{position:relative;display:flex}
-.accountBadge{background:linear-gradient(130deg,#35ebce,#5187ff);color:#071630;width:35px;height:35px;align-items:center;justify-content:center;font-size:17px;font-weight:800}
+.helpLink{color:var(--aqua);font-size:13px;line-height:1.65;font-weight:500}
+.access .primary+.helpLink{align-self:center}
+.preferences .previewIdentity small,.preferences .previewIdentity b{display:block;overflow-wrap:anywhere}
+.preferences .previewIdentity b{font-size:17px}
+.portraits{display:flex;align-items:center;justify-content:space-between;gap:4px}
+.portraits button{border-radius:50%;padding:2px;border:2px solid transparent;min-width:0}
+.portraits .avatar svg{max-width:100%;height:auto}
+.portraits [aria-pressed=true]{border-color:var(--aqua)}
+.portfolioChoice{padding:12px 14px;background:#15223a;border-radius:14px}
+.portfolioChoice label{font-size:14px;cursor:pointer;gap:8px}
+.portfolioChoice input{appearance:auto;width:16px;height:16px;accent-color:var(--aqua);margin:0}
+.portfolioChoice small,.preferences .field small,.legacy small{display:block;margin-top:5px;line-height:1.65}
+.profileActions{display:grid;grid-template-columns:1fr 2fr;gap:10px}.profileActions .primary{margin:0}
+.access .safetyForm{gap:14px}
+.access .safetyForm button.cyan{font-weight:500;font-size:14px}
+@media(max-width:540px){.access input{font-size:16px}.portraits{gap:1px}.portraits button{padding:1px}}
 .accountMenu{position:absolute;top:calc(100% + 16px);right:0;padding:14px 10px 8px;background:#101b2f;border-radius:17px;border:1px solid #2b3b56;width:min(255px,91vw);box-shadow:0 12px 45px #0008}
 .accountMenu strong,.accountMenu small{display:block;overflow-wrap:anywhere;padding:2px 10px}
 .accountMenu hr{margin:10px 0}
@@ -47,4 +62,4 @@ dialog.access{padding:0;border-radius:24px;background:#0e182b;border:1px solid #
   .composer small{font-size:11px}.inspiration{gap:6px}
   .inspiration button{font-size:12px;padding:0 10px}
 }
-@media(max-width:360px){.composer .row small,.account>button svg{display:none}.access h2{font-size:17px}}
+@media(max-width:360px){.composer .row small,.account>button>svg{display:none}.access h2{font-size:17px}}

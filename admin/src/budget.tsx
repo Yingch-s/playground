@@ -1,9 +1,9 @@
 "use client";
 
 import {useEffect,useRef,useState,type FormEvent} from "react";
-import {send,errorMessage} from "../client-api";
-import {Entries,type AccountBalance,type Statement} from "../credits";
-import {Icon} from "../shared";
+import {send,errorMessage} from "./client";
+import {Entries,type AccountBalance,type Statement} from "../../web/app/entries";
+import {Icon} from "../../web/app/glyph";
 
 type Account=AccountBalance & {hint:string;own:boolean};
 type Settings={default_daily:number|null;model_limit:number|null;paused:boolean;revision:number;day:string;
@@ -37,7 +37,7 @@ function useSubmit(done:OnDone){
 
 function Rules({data,done}:{data:Data;done:OnDone}){
   const {settings:s,usage:u,health}=data;
-  const transports:Record<string,string>={https:"HTTPS",demo_http:"临时 HTTP",unconfigured:"配置不完整",blocked:"已阻止明文传输"};
+  const transports:Record<string,string>={https:"HTTPS",demo_http:"HTTP · 未加密",unconfigured:"配置不完整",blocked:"已阻止明文传输"};
   const {busy,post,failure}=useSubmit(done);
   const [cloud,setCloud]=useState(false);
   const cap=s.model_limit;
@@ -66,8 +66,8 @@ function Rules({data,done}:{data:Data;done:OnDone}){
       {!!u.stale_holds&&<p className="budgetAlert">有 {u.stale_holds} 条预占需要检查，请核对队列与 Worker 租约。</p>}
       <h3>生成服务</h3>
       {health.workers&&health.checked_at?<><b>{health.workers} 个 Worker 在线 · {health.modes.map(m=>transports[m]).join("、")}</b>
-        <small>最近心跳 {date(health.checked_at)}。传输方式来自配置，未测试上游可用性。</small>
-        {health.modes.includes("demo_http")&&<p className="budgetAlert">临时 HTTP 接口仅限非敏感演示。扩大邀请前，请更换为 HTTPS 并轮换密钥。</p>}
+        <small>最近心跳 {date(health.checked_at)}。此处显示连接配置，不代表服务可用。</small>
+        {health.modes.includes("demo_http")&&<p className="budgetAlert">生成请求使用明文 HTTP。请保留邀请注册和创作提示，避免提交敏感内容。</p>}
         {health.modes.some(m=>["unconfigured","blocked"].includes(m))&&<p className="budgetAlert">部分 Worker 无法请求模型，请检查部署配置。</p>}
       </>:<p className="budgetAlert">过去 75 秒未收到 Worker 心跳，请检查生成服务。</p>}
       <h3>Azure 学生额度</h3>
@@ -78,7 +78,7 @@ function Rules({data,done}:{data:Data;done:OnDone}){
     </div>
     <form className="deskPanel budgetForm vstack" onSubmit={submit}>
       <h3>每日上限</h3>
-      <label className="field">每人可交付草稿数<input className="entry" type="number" name="daily" min="0" max="10000" placeholder="未设限 · 试运行建议 5" defaultValue={s.default_daily??""}/></label>
+      <label className="field">每人可交付草稿数<input className="entry" type="number" name="daily" min="0" max="10000" placeholder="留空表示不限" defaultValue={s.default_daily??""}/></label>
       <label className="field">全站模型请求数<input className="entry" type="number" name="cap" min="0" max="1000000" placeholder="未设限" defaultValue={cap??""}/></label>
       <small>留空取消对应上限，填 0 停止新增。全站上限对所有账号、排障和重试生效。</small>
       <label className="row"><input type="checkbox" name="paused" defaultChecked={s.paused}/>暂停新增模型请求</label>
@@ -101,12 +101,14 @@ function Manage({user:u,done}:{user:Account;done:OnDone}){
   const [detail,setDetail]=useState<Statement>();
   const [error,setError]=useState("");
   const {busy,post,failure}=useSubmit(done);
+  const [copied,setCopied]=useState("");
   const action=u.role==="maintainer"?"撤销管理员":"授予管理员";
   useEffect(()=>{
     let live=true;
+    if(u.role==="maintainer")return;
     send<Statement>("admin/statement",{target:u.id}).then(r=>{if(live)setDetail(r);}).catch(e=>{if(live)setError(errorMessage(e));});
     return ()=>{live=false;};
-  },[u.id,u.revision]);
+  },[u.id,u.role,u.revision]);
   function submit(e:FormEvent<HTMLFormElement>){
     e.preventDefault();const f=new FormData(e.currentTarget);
     post("limits",{target:u.id,daily_limit:number(f,"daily"),delta:number(f,"delta")||0,paused:f.has("paused"),
@@ -115,19 +117,27 @@ function Manage({user:u,done}:{user:Account;done:OnDone}){
   return <section className="deskPanel budgetInfo vstack">
     <div className="between"><h3>{u.display_name}</h3><span className="genre">{u.role==="maintainer"?"管理员":"创作者"}</span></div>
     <small>{u.hint} · {u.id}</small>
-    <form className="budgetForm vstack" onSubmit={submit}>
+    <button type="button" className="cyan" onClick={async()=>{
+      try{await navigator.clipboard.writeText(u.id);setCopied("账号编号已复制");}
+      catch{setCopied("请手动复制上方账号编号");}
+    }}>{copied||"复制账号编号"}</button>
+    {u.role==="maintainer"?<div className="operatorInfo">
+      <h3>管理权限</h3>
+      <p>可审核发布、管理内容、处理生成故障、调整额度和授权其他账号。</p>
+      <p>{u.own?"这是当前登录的管理员账号，不能修改自己的权限。":"撤销后，此账号只能登录玩家站。"}</p>
+    </div>:<form className="budgetForm vstack" onSubmit={submit}>
       <div className="budgetPair">
         <label className="field">个人每日上限<input type="number" className="entry" name="daily" min="0" max="10000" defaultValue={u.daily_limit??""} placeholder="跟随平台"/></label>
         <label className="field">今日增减<input type="number" className="entry" name="delta" min="-10000" max="10000" placeholder="例如 2 或 -1"/></label>
       </div>
       <label className="row"><input type="checkbox" name="paused" defaultChecked={u.paused}/>暂停此账号新增生成任务</label>
       <Reason/><button className="primary" disabled={busy}>更新账号额度</button>
-    </form>
+    </form>}
     {!u.own&&<details className="roleGuard"><summary>管理权限</summary><form className="budgetForm vstack" onSubmit={e=>{
       e.preventDefault();const f=new FormData(e.currentTarget);
-      if(window.confirm(action+" · "+u.display_name+"（"+u.id.slice(0,8)+"）？此账号需要重新登录。"))
+      if(window.confirm(action+" · "+u.display_name+"（"+u.id.slice(0,8)+"）？账号将退出登录，之后只能在"+(u.role==="maintainer"?"玩家站":"管理后台")+"登录。"))
         post("role",{target:u.id,role:u.role==="maintainer"?"creator":"maintainer",reason:f.get("reason")},"权限已变更，原会话已注销");
-    }}><p>请核对账号编号。管理员可以审核他人作品、调整额度和管理其他账号。</p><Reason/>
+    }}><p>请核对账号编号。管理员只能登录管理后台，有审核、调额和授权权限。变更角色会立即注销此账号的全部会话。</p><Reason/>
       <button className="linebtn" disabled={busy}>{action}</button></form></details>}
     {(failure||error)&&<p role="alert" className="formError">{failure||error}</p>}
     {detail&&<Entries statement={detail} admin/>}
@@ -136,42 +146,47 @@ function Manage({user:u,done}:{user:Account;done:OnDone}){
 
 function Accounts({data,done}:{data:Data;done:OnDone}){
   const [query,setQuery]=useState("");
-  const [selected,select]=useState("");
-  const rows=data.accounts.filter(a=>[a.id,a.hint,a.display_name].join(" ").toLowerCase().includes(query.toLowerCase().trim()));
+  const target=new URLSearchParams(location.search).get("target");
+  const [selected,select]=useState(target??"");
+  const [role,switchRole]=useState<Account["role"]>(data.accounts.find(a=>a.id===target)?.role??"creator");
+  const rows=data.accounts.filter(a=>a.role===role&&[a.id,a.hint,a.display_name].join(" ").toLowerCase().includes(query.toLowerCase().trim()));
   const active=rows.find(a=>a.id===selected)??rows[0];
   return <div className="deskGrid">
     <div className="deskPanel">
+      <div className="scopeTabs accountTabs" aria-label="账号类型">
+        {(["creator","maintainer"] as const).map(key=><button key={key} aria-pressed={role===key}
+          onClick={()=>{switchRole(key);select("");setQuery("");}}>
+          {key==="creator"?"创作者":"管理员"} · {data.accounts.filter(a=>a.role===key).length}</button>)}
+      </div>
       <div className="deskSearch row"><Icon name="search" size={17}/><input placeholder="昵称、编号或脱敏邮箱" aria-label="查找账号" value={query} onChange={e=>setQuery(e.target.value)}/></div>
       <div className="deskRows">{rows.map(u=><button className={active===u?"chosen":""} key={u.id} onClick={()=>select(u.id)}>
         <div className="grow"><b className="ellipsis">{u.display_name}{u.own?"（我）":""}</b><small>{u.id.slice(0,8)} · {u.hint}</small></div>
-        <span className="genre">{u.paused?"暂停":"余 "+limit(u.remaining)}</span></button>)}
+        <span className="genre">{u.role==="maintainer"?"管理员":u.paused?"暂停":"余 "+limit(u.remaining)}</span></button>)}
         {!rows.length&&<small>没有匹配的账号</small>}
       </div>
     </div>
-    {active&&<Manage key={active.id+active.revision+active.role} user={active} done={done}/>}
+    {active?<Manage key={active.id+active.revision+active.role} user={active} done={done}/>:
+      <section className="deskPanel empty">请选择需要管理的账号</section>}
   </div>;
 }
 
-export function Budget({refresh,done}:{refresh:number;done:OnDone}){
+export function Budget({view,refresh,done}:{view:"budget"|"accounts"|"changes";refresh:number;done:OnDone}){
   const [data,setData]=useState<Data>();
   const [error,setError]=useState("");
-  const [view,setView]=useState(0);
   useEffect(()=>{
     let live=true;
     send<Data>("admin/budget",{},"GET").then(r=>{if(live){setData(r);setError("");}}).catch(e=>{if(live)setError(errorMessage(e));});
     return ()=>{live=false;};
   },[refresh,view]);
   return <section className="budget">
-    <div className="switchVersion row">{["全站预算","账号与权限","变动明细"].map((name,i)=>
-      <button key={i} aria-pressed={view===i} onClick={()=>setView(i)}>{name}</button>)}</div>
     {error&&<p className="formError" role="alert">{error}</p>}
-    {data?view===0?<Rules data={data} done={done} key={data.settings.revision}/>:view===1?<Accounts data={data} done={done}/>:
+    {data?view==="budget"?<Rules data={data} done={done} key={data.settings.revision}/>:view==="accounts"?<Accounts data={data} done={done}/>:
       <section className="deskPanel budgetInfo">{!data.recent.length&&<p>暂无额度变动</p>}{data.recent.map((c,i)=><div className="creditRow" key={i}>
         <div><b>{c.owner_id?"账号 "+c.owner_id.slice(0,8):"平台预算"}</b><p>{c.reason}</p>
           <small>{date(c.created_at)} · 操作人 {c.actor.slice(0,8)}</small></div>
         <div>{c.owner_id?"余额 "+limit(c.previous.remaining)+" → "+limit(c.updated.remaining):
           "调用上限 "+limit(c.previous.model_limit)+" → "+limit(c.updated.model_limit)}
-          <small>每日分配 {limit(c.previous.allocation??c.previous.default_daily)} → {limit(c.updated.allocation??c.updated.default_daily)} · {c.updated.paused?"暂停":"启用"}</small>
+          <small>每日分配 {limit(c.previous.allocation??c.previous.default_daily)} → {limit(c.updated.allocation??c.updated.default_daily)} · {c.previous.paused?"暂停":"启用"} → {c.updated.paused?"暂停":"启用"}</small>
         </div></div>)}</section>:!error&&<p>获取用量中…</p>}
   </section>;
 }

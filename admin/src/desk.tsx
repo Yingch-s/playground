@@ -1,12 +1,17 @@
 "use client";
 
 import {useEffect,useState,useRef,useMemo, type FormEvent} from "react";
-import {send,RequestError,errorMessage} from "../client-api";
-import {duration,steps} from "../job";
+import {Shell,type Page} from "./navigation";
+import {Overview,type Series} from "./overview";
+import {send,errorMessage} from "./client";
+import {bindAccount} from "../../web/app/client-api";
+import {duration,steps} from "../../web/app/labels";
 import {Budget} from "./budget";
-import {Reviews} from "./reviews";
-import {Icon} from "../shared";
-import {Audience} from "../audience";
+import {Reviews,type ReviewPolicy} from "./reviews";
+import {Icon} from "../../web/app/glyph";
+import {Audience} from "../../web/app/audience";
+
+import {Support} from "./support";
 
 type Version={owned:boolean;visibility:string;featured_rank:number|null;game_id:string;version:string;title:string;description:string;tag:string;author:string;revision:number;
   status:string;published_version_id:string;quarantined:boolean;prefix:string;objects:number;created_at:string;released_at:string};
@@ -14,13 +19,12 @@ type Job={id:string;status:string;step:string;duration:number;tokens:number;titl
   retry_of:string;retried:string;game_id:string;version_id:string;base_job_id:string;prefix:string;created_at:string;repairs:number;
   events:{step:string;ms:number;tokens:number}[]|null};
 type Report={id:string;game_id:string;version:string;reason:string;title:string;created_at:string;resolution:string};
-type Entry={actor:string;reason:string;action:string;game_id:string;version_id:string;report_id:string;
+type Entry={actor:string;target_user_id:string|null;reason:string;action:string;game_id:string;version_id:string;report_id:string;
   job_id:string;new_job_id:string;created_at:string};
 type Featured={id:string;title:string;featured_rank:number};
-type Data={featured:Featured[];stats:Record<string,number>;jobs:Job[];versions:Version[];reports:Report[];logs:Entry[]};
+export type Data={operator:{id:string;name:string};site:string;trend:Series;review_policy:ReviewPolicy;featured:Featured[];stats:Record<string,number>;jobs:Job[];versions:Version[];reports:Report[];logs:Entry[]};
 type FileCheck={files:{name:string;size:number;hash:string;state:string}[];cover:string;healthy:boolean};
-const tabs=["生成任务","游戏与文件","内容举报","操作记录","发布审核","额度管理"];
-const actions:Record<string,string>={feature:"调整精选",share:"管理分享",quota:"账号额度",budget:"平台预算",submit:"提交审核",approved:"审核通过",rejected:"审核退回",cancel_review:"撤回审核",retry:"重试任务",keep:"核实后保留",quarantine:"隔离版本",release:"解除隔离",
+const actions:Record<string,string>={archive:"归档作品",unarchive:"移出归档",copy_version:"恢复草稿",unpublish:"停止发布",support:"答复反馈",review_policy:"修改审批方式",auto_approved:"自动审批通过",feature:"调整精选",share:"管理分享",quota:"账号额度",budget:"平台预算",submit:"提交审核",approved:"审核通过",rejected:"审核退回",cancel_review:"撤回审核",retry:"重试任务",keep:"核实后保留",quarantine:"隔离版本",release:"解除隔离",
   withdraw:"下架游戏",redraft:"退至草稿",restore:"重新上架",metadata:"编辑信息",role:"角色变更"};
 const states:Record<string,string>={running:"生成中",pending:"排队中",succeeded:"已完成",failed:"失败",cancelled:"已取消",
   ok:"正常",missing:"缺失",damaged:"损坏",unavailable:"读取失败"};
@@ -133,91 +137,90 @@ function Spotlight({version:v,selected,done}:{version:Version;selected:Featured[
   </details>;
 }
 
-export function Desk(){
+export function Desk({page:tab}:{page:Page}){
   const [data,setData]=useState<Data>();
   const [refresh,setRefresh]=useState(0);
   const [error,setError]=useState("");
   const [message,setMessage]=useState("");
-  const [tab,setTab]=useState(4);
+  const [updated,setUpdated]=useState(Date.now());
+  const params=new URLSearchParams(location.search);
   const [query,setQuery]=useState("");
-  const [filter,setFilter]=useState("所有状态");
-  const [selected,setSelected]=useState("");
+  const [filter,setFilter]=useState(params.get("filter")||"所有状态");
+  const [selected,setSelected]=useState(params.get("item")||"");
   const [op,setOp]=useState<Operation>();
   useEffect(()=>{
-    let active=true,timer:number;
+    let active=true,timer:number,loading=false;
     async function load(){
+      if(loading)return;
+      clearTimeout(timer);
+      loading=true;
       try{
         const next=await send<Data>("admin/desk",{},"GET");
-        if(active){setData(next);setError("");}
+        if(active){bindAccount(next.operator.id);setData(next);setUpdated(Date.now());setError("");}
       }catch(e){
         if(!active)return;
-        if(e instanceof RequestError&&[401,403].includes(e.status)){location.replace("/admin");return;}
         setError(errorMessage(e));
       }
-      if(active)timer=window.setTimeout(load,6000);
+      loading=false;
+      if(active)timer=window.setTimeout(load,15000);
     }
     load();
-    return ()=>{active=false;window.clearTimeout(timer);};
+    window.addEventListener("focus",load);
+    return ()=>{active=false;window.clearTimeout(timer);window.removeEventListener("focus",load);};
   },[refresh]);
-  function jump(i:number,id=""){
-    setTab(i);setQuery("");setFilter("所有状态");setSelected(id);
+  function jump(page:Page,id:string){
+    if(page!==tab){location.assign("/"+page+"?item="+encodeURIComponent(id));return;}
+    setQuery("");setFilter("所有状态");setSelected(id);
   }
   const rows=useMemo(()=>{
     if(!data)return [];
-    if(tab===0)return data.jobs.map((j,i)=>({i,id:j.id,title:j.title||"任务 "+short(j.id),meta:steps[j.step]+" · "+date(j.created_at),state:states[j.status]}));
-    if(tab===1)return data.versions.map((v,i)=>({i,id:keyOf(v.game_id,v.version),title:v.title,meta:(current(v)&&v.featured_rank?"精选 "+v.featured_rank+" · ":"")+v.author+" · "+short(v.version),state:status(v)}));
-    if(tab===2)return data.reports.map((r,i)=>({i,id:r.id,title:r.title,meta:r.reason,state:r.resolution?"已处理":"待处理"}));
-    return data.logs.map((l,i)=>({i,id:l.created_at+l.action,title:actions[l.action]||"维护操作",meta:date(l.created_at)+" · "+l.reason,state:short(l.actor)}));
+    if(tab==="jobs")return data.jobs.map((j,i)=>({i,id:j.id,title:j.title||"任务 "+short(j.id),meta:steps[j.step]+" · "+date(j.created_at),state:states[j.status]}));
+    if(tab==="games")return data.versions.map((v,i)=>({i,id:keyOf(v.game_id,v.version),title:v.title,meta:(current(v)&&v.featured_rank?"精选 "+v.featured_rank+" · ":"")+v.author+" · "+short(v.version),state:status(v)}));
+    if(tab==="reports")return data.reports.map((r,i)=>({i,id:r.id,title:r.title,meta:r.reason,state:r.resolution?"已处理":"待处理"}));
+    if(tab!=="logs")return [];
+    return data.logs.map((l,i)=>({i,id:l.created_at+l.action+i,title:actions[l.action]||"维护操作",meta:date(l.created_at)+" · "+l.reason,state:l.action==="auto_approved"?"系统":short(l.actor)}));
   },[tab,data]);
-  const filtered=rows.filter(r=>(filter==="所有状态"||filter===r.state)&&
+  const filtered=rows.filter(r=>(filter==="所有状态"||filter===r.state||(filter==="进行中"&&["排队中","生成中"].includes(r.state)))&&
     [r.id,r.title,r.meta,r.state].join(" ").toLowerCase().includes(query.trim().toLowerCase()));
-  const row=filtered.find(r=>r.id===selected)??filtered[0];
-  const j=data&&tab===0&&row?data.jobs[row.i]:undefined;
-  const r=data&&tab===2&&row?data.reports[row.i]:undefined;
-  const l=data&&tab===3&&row?data.logs[row.i]:undefined;
-  const v=data&&row?(tab===1?data.versions[row.i]:r?data.versions.find(v=>v.game_id===r.game_id&&v.version===r.version):undefined):undefined;
+  const row=filtered.find(r=>r.id===selected)??(selected&&!query&&filter==="所有状态"?undefined:filtered[0]);
+  const j=data&&tab==="jobs"&&row?data.jobs[row.i]:undefined;
+  const r=data&&tab==="reports"&&row?data.reports[row.i]:undefined;
+  const l=data&&tab==="logs"&&row?data.logs[row.i]:undefined;
+  const v=data&&row?(tab==="games"?data.versions[row.i]:r?data.versions.find(v=>v.game_id===r.game_id&&v.version===r.version):undefined):undefined;
   const command=(action:string)=><button className={["withdraw","quarantine"].includes(action)?"danger linebtn":"linebtn"}
     onClick={()=>setOp({action,version:v,job:j,report:r})}>{actions[action]}</button>;
-  if(!data)return <div className="empty">{error||"加载维护台…"}</div>;
-  const s=data.stats;
-  return <>
-    <div className="deskStats">{[
-      ["生成任务",s.total,"排队或运行 "+s.active+" · 失败 "+s.failed],
-      ["生成成功率",s.success+s.failed?(s.success*100/(s.success+s.failed)).toFixed(1)+"%":"—","成功平均耗时 "+(s.seconds==null?"—":duration(s.seconds))],
-      ["已报告 tokens",s.tokens?.toLocaleString()??"—","按模型返回用量合计"],
-      ["已发布游戏",s.published,"隔离版本 "+s.isolated+" · 待处理 "+s.open]
-    ].map(([label,n,note])=><div key={label}><span>{label}</span><b>{n}</b><small>{note}</small></div>)}</div>
-    <div className="between deskTabs"><div className="tabs">{tabs.map((t,i)=>
-      <button key={t} aria-pressed={i===tab} className={i===tab?"current":""} onClick={()=>{jump(i);setMessage("");}}>{t}{i===4&&s.awaiting>0?" · "+s.awaiting:""}{i===2&&s.open>0?" · "+s.open:""}</button>)}</div>
-      <button className="icon" aria-label="刷新维护台" onClick={()=>setRefresh(n=>n+1)}><Icon name="restart"/></button></div>
+  if(!data)return <main className="initial"><div role="status">{error||"正在读取管理数据…"}</div>
+    {error&&<button className="linebtn" onClick={()=>setRefresh(n=>n+1)}>重试</button>}</main>;
+  return <Shell page={tab} operator={data.operator} stats={data.stats} online={!error}
+      updated={updated} refresh={()=>setRefresh(n=>n+1)}>
     {error&&<p role="alert" className="formError">{error}</p>}
     {message&&<p className="cyan" role="status">{message}</p>}
-    {tab===5?<Budget refresh={refresh} done={msg=>{setMessage(msg);setRefresh(n=>n+1);}}/>:tab===4?<Reviews refresh={refresh} done={msg=>{setMessage(msg);setRefresh(n=>n+1);}}/>:
+    {tab==="overview"?<Overview data={data}/>:tab==="support"?<Support refresh={refresh} done={msg=>{setMessage(msg);setRefresh(n=>n+1);}}/>:tab==="budget"||tab==="accounts"||tab==="changes"?<Budget view={tab} refresh={refresh} done={msg=>{setMessage(msg);setRefresh(n=>n+1);}}/>:tab==="reviews"?<Reviews policy={data.review_policy} refresh={refresh} done={msg=>{setMessage(msg);setRefresh(n=>n+1);}}/>:
     <div className="deskGrid"><section className="deskPanel">
-      <div className="deskSearch row"><Icon name="search" size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} aria-label="搜索记录" placeholder="搜索名称或编号"/>
-      {tab!==3&&<select aria-label="状态筛选" value={filter} onChange={e=>setFilter(e.target.value)}>
-        {["所有状态",...new Set(rows.map(t=>t.state)),...(filter==="所有状态"||rows.some(t=>t.state===filter)?[]:[filter])].map(t=><option key={t}>{t}</option>)}</select>}</div>
+      <div className="deskSearch row"><Icon name="search" size={17}/><input value={query} onChange={e=>{setQuery(e.target.value);setSelected("");}} aria-label="搜索记录" placeholder="搜索名称或编号"/>
+      {tab!=="logs"&&<select aria-label="状态筛选" value={filter} onChange={e=>{setFilter(e.target.value);setSelected("");}}>
+        {["所有状态",...(tab==="jobs"?["进行中"]:[]),...new Set(rows.map(t=>t.state)),...(filter==="所有状态"||filter==="进行中"||rows.some(t=>t.state===filter)?[]:[filter])].map(t=><option key={t}>{t}</option>)}</select>}</div>
       <div className="deskRows">{filtered.map(t=><button key={t.id} className={row===t?"chosen":""} onClick={()=>setSelected(t.id)}>
         <div className="grow"><b className="ellipsis">{t.title}</b><small className="ellipsis">{t.meta}</small></div>
         <span className={warn(t.state)?"genre alertTag":"genre"}>{t.state}</span>
       </button>)}
-      {!row&&<p className="empty">没有符合条件的记录</p>}</div>
-      <small className="deskCount">{filtered.length} 条记录 {tab===0||tab===3?" · 最近 200 条内筛选":""}</small>
+      {!filtered.length&&<p className="empty">没有符合条件的记录</p>}</div>
+      <small className="deskCount">{filtered.length} 条记录 {tab==="jobs"||tab==="logs"?" · 最近 200 条内筛选":""}</small>
     </section>
     <section className="deskPanel detail vstack">
-      {!row?<div className="empty">暂无详情</div>:<>
+      {!row?<div className="empty">{selected?"这条记录已不在当前列表，请重新选择。":"暂无详情"}</div>:<>
         <div className="between"><h2>{row.title}</h2><span className="genre">{row.state}</span></div>
         {j&&<>
           <code>{j.id}</code>
           <p>{steps[j.step]} · {duration(j.duration)} · {j.tokens?j.tokens.toLocaleString()+" tokens":"暂无用量"}</p>
           {j.error&&<p className="formError">{j.error} {j.error_code}</p>}
           {j.candidate&&j.status==="failed"&&j.step==="upload"?<Files job={j}/>:j.prefix&&<code>{j.prefix}</code>}
-          {j.base_job_id&&<button className="back" onClick={()=>jump(0,j.base_job_id)}>来源任务 {short(j.base_job_id)}</button>}
+          {j.base_job_id&&<button className="back" onClick={()=>jump("jobs",j.base_job_id)}>来源任务 {short(j.base_job_id)}</button>}
           <div className="row wrap">
             {j.status==="failed"&&!j.retried&&command("retry")}
-            {j.retry_of&&<button className="linebtn" onClick={()=>jump(0,j.retry_of)}>原任务 {short(j.retry_of)}</button>}
-            {j.retried&&<button className="linebtn" onClick={()=>jump(0,j.retried)}>查看重试 {short(j.retried)}</button>}
-            {j.game_id&&<button className="primary" onClick={()=>jump(1,keyOf(j.game_id,j.version_id))}>查看版本与文件</button>}
+            {j.retry_of&&<button className="linebtn" onClick={()=>jump("jobs",j.retry_of)}>原任务 {short(j.retry_of)}</button>}
+            {j.retried&&<button className="linebtn" onClick={()=>jump("jobs",j.retried)}>查看重试 {short(j.retried)}</button>}
+            {j.game_id&&<button className="primary" onClick={()=>jump("games",keyOf(j.game_id,j.version_id))}>查看版本与文件</button>}
           </div>
           <hr/><h3>步骤记录</h3>
           {!j.events?.length&&<small>暂无已完成步骤</small>}
@@ -233,28 +236,29 @@ export function Desk(){
               {current(v)&&!v.quarantined&&command(v.status==="withdrawn"?"restore":"withdraw")}
               {v.owned&&current(v)&&!v.quarantined&&v.status==="withdrawn"&&command("redraft")}
             </>}
-            {current(v)&&v.status==="published"&&v.visibility==="public"&&<a className="back" href={"/play/"+v.game_id}>游玩页 <Icon name="right" size={15}/></a>}
+            {current(v)&&v.status==="published"&&v.visibility==="public"&&<a className="back" href={data.site+"/play/"+v.game_id} target="_blank" rel="noopener noreferrer">游玩页 <Icon name="right" size={15}/></a>}
           </div>
           {!r&&current(v)&&!v.quarantined&&v.status==="published"&&v.visibility==="public"&&
             <Spotlight key={keyOf(v.game_id,v.version)} version={v} selected={data.featured}
               done={()=>{setRefresh(n=>n+1);setMessage("首页精选已更新。");}}/>}
-          {!r&&<Audience key={v.game_id} game={v.game_id}/>}
+          {!r&&<Audience endpoint="admin/audience" key={v.game_id} game={v.game_id}/>}
           <Files version={v}/>
         </>}
         {l&&<>
-          <small>{date(l.created_at)} · {l.action==="role"?"目标账号":"维护者"} {l.actor}</small>
+          <small>{date(l.created_at)} · {l.action==="auto_approved"?"自动审批设置人":"操作人"} {l.actor}</small>
+          {l.target_user_id&&<a className="cyan" href={"/accounts?target="+l.target_user_id}>目标账号 · {l.target_user_id}</a>}
           <p className="complaint">{l.reason}</p>
-          {l.game_id&&<><code>{l.game_id}/{l.version_id}</code><button className="linebtn" onClick={()=>jump(1,keyOf(l.game_id,l.version_id))}>查看版本</button></>}
-          {l.report_id&&<button className="linebtn" onClick={()=>jump(2,l.report_id)}>查看举报</button>}
-          {l.job_id&&<button className="linebtn" onClick={()=>jump(0,l.job_id)}>原任务 {short(l.job_id)}</button>}
-          {l.new_job_id&&<button className="linebtn" onClick={()=>jump(0,l.new_job_id)}>新任务 {short(l.new_job_id)}</button>}
+          {l.game_id&&<><code>{l.game_id}/{l.version_id}</code><button className="linebtn" onClick={()=>jump("games",keyOf(l.game_id,l.version_id))}>查看版本</button></>}
+          {l.report_id&&<button className="linebtn" onClick={()=>jump("reports",l.report_id)}>查看举报</button>}
+          {l.job_id&&<button className="linebtn" onClick={()=>jump("jobs",l.job_id)}>原任务 {short(l.job_id)}</button>}
+          {l.new_job_id&&<button className="linebtn" onClick={()=>jump("jobs",l.new_job_id)}>新任务 {short(l.new_job_id)}</button>}
         </>}
       </>}
     </section></div>}
     {op&&<Decision op={op} close={()=>setOp(undefined)} done={id=>{
       setMessage(actions[op.action]+"已记录"+(id?" · 新任务 "+short(id):""));
-      if(id)jump(0,id);
+      if(id)jump("jobs",id);
       setOp(undefined);setRefresh(n=>n+1);
     }}/>}
-  </>;
+  </Shell>;
 }

@@ -101,8 +101,24 @@ def run(browser,site,width,height,touch,images):
         page.wait_for_url(lambda url:url.startswith(site+"/play/") and not url.endswith("/river"))
         page.get_by_role("link",name="返回发现").first.click()
         page.locator(".recentLinks a").first.wait_for()
+        def links(selector):
+            return page.locator(selector).evaluate_all("nodes => nodes.map(a => a.getAttribute('href'))")
+
+        grid = ".grid .card a"
+        catalog = links(grid)
+        shortcuts = links(".recentLinks a, .feature a[href^='/play/']")
+        assert len(catalog) == len(set(catalog)), "duplicate catalog entries"
+        assert set(shortcuts) <= set(catalog), "recent or featured games missing from catalog"
+        if page.locator(".featureNext").count():
+            page.get_by_role("button",name="下一张",exact=True).click()
+            assert links(grid) == catalog, "switching the featured game changed the catalog"
         page.get_by_text("清除本机记录",exact=True).click()
         page.locator(".recent").wait_for(state="hidden")
+        assert links(grid) == catalog, "clearing recent history changed the catalog"
+        page.get_by_label("排列顺序").select_option("latest")
+        page.locator(".catalog h2",has_text="最新发布").wait_for()
+        assert sorted(links(grid)) == sorted(catalog), "default and latest must show the same games"
+        page.get_by_label("排列顺序").select_option("")
         page.get_by_role("button",name="拖动",exact=True).click()
         page.locator('a[href="/play/river"]').first.click()
         page.locator(".playTip").wait_for()

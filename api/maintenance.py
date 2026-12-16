@@ -7,13 +7,14 @@ from fastapi import APIRouter, Depends, HTTPException
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
-from auth import protect_mutations, require_maintainer, require_user
+from auth import protect_admin_mutations, protect_mutations, require_maintainer, require_user
 from creation import Submission, check_text, enqueue
 from roles import actor_lock, change_role
 from sharing import grant_hash
-from services import EDIT_ERRORS, connect, read_object, store
+from services import ORIGINS, EDIT_ERRORS, connect, read_object, store
 
 router = APIRouter(prefix="/api", dependencies=[Depends(protect_mutations)])
+admin_router = APIRouter(prefix="/api", dependencies=[Depends(protect_admin_mutations)])
 
 
 class Target(BaseModel):
@@ -52,7 +53,7 @@ class RoleChange(BaseModel):
     reason: str = Field(min_length=2,max_length=160,pattern=r"^[^\x00]*$")
 
 
-@router.post("/admin/role")
+@admin_router.post("/admin/role")
 def set_role(data:RoleChange, user=Depends(require_maintainer)):
     with connect() as db:
         return change_role(db,data.target,data.role,data.reason,user["id"])
@@ -87,9 +88,11 @@ def report(data:VisitorReport,user=Depends(require_user)):
         return item
 
 
-@router.get("/admin/desk")
+@admin_router.get("/admin/desk")
 def desk(user=Depends(require_maintainer)):
     with connect() as db:
+        review_policy=db.execute("""SELECT enabled_by IS NOT NULL AS automatic,revision
+                                 FROM publication_policy WHERE singleton""").fetchone()
         stats=db.execute("""SELECT count(*) AS total,
                  count(*) FILTER(WHERE status='running' OR status='pending') AS active,
                  count(*) FILTER(WHERE status='failed') AS failed,
@@ -97,9 +100,28 @@ def desk(user=Depends(require_maintainer)):
                  round(avg(duration) FILTER(WHERE status='succeeded')) AS seconds,
                  sum(tokens) AS tokens,(SELECT count(*) FROM published_games) AS published,
                  (SELECT count(*) FROM reports WHERE resolved_at IS NULL) AS open,
+                 (SELECT count(*) FROM support_tickets WHERE answered_at IS NULL) AS unanswered,
                  (SELECT count(*) FROM publication_requests WHERE status='pending') AS awaiting,
-                 (SELECT count(*) FROM game_versions WHERE quarantined) AS isolated
-                 FROM job_activity""").fetchone()
+                 (SELECT count(*) FROM game_versions WHERE quarantined) AS isolated,
+                 (SELECT count(*) FROM users WHERE role='creator') AS creators,
+                 (SELECT count(*) FROM users WHERE role='maintainer') AS maintainers,
+                 (SELECT count(*) FROM game_versions) AS versions
+                 FROM job_activity WHERE step<>'restore'""").fetchone()
+        # Empty buckets still appear. All counters follow the same day as the quota ledger.
+        trend=db.execute("""WITH buckets AS (
+                SELECT quota_day()-n AS d FROM generate_series(0,6) n),
+            ranges AS (
+                SELECT d::timestamp AS start, interval '1 day' AS span, 'week' AS period FROM buckets
+                UNION ALL
+                SELECT quota_day()+n*interval '2 hours', interval '2 hours','today'
+                FROM generate_series(0,11) n)
+            SELECT r.period, to_char(r.start,'MM-DD HH24:MI') AS bucket, count(j.id) AS total,
+                count(*) FILTER(WHERE j.status='succeeded') AS succeeded,
+                count(*) FILTER(WHERE j.status='failed') AS failed
+            FROM ranges r LEFT JOIN generation_jobs j
+                ON j.step<>'restore' AND j.created_at >= r.start AT TIME ZONE 'Asia/Shanghai'
+               AND j.created_at < (r.start+r.span) AT TIME ZONE 'Asia/Shanghai'
+            GROUP BY r.period,r.start ORDER BY r.start""").fetchall()
         jobs=db.execute("""SELECT j.id,j.status,j.step,j.duration,j.created_at,j.completed_at,j.tokens,
                 j.error,j.error_code,j.retry_of,j.base_job_id,j.game_id,j.version_id,
                 coalesce(j.evidence ? 'files',false) AS candidate,
@@ -124,10 +146,13 @@ def desk(user=Depends(require_maintainer)):
                  FROM reports r JOIN game_versions v ON v.game_id=r.game_id AND v.id=r.version_id
                  ORDER BY (r.resolved_at IS NULL) DESC,r.created_at DESC""").fetchall()
         logs=db.execute("""SELECT left(actor::text,8) AS actor,action,reason,game_id,version_id,
-                job_id,new_job_id,report_id,created_at FROM maintenance_log ORDER BY id DESC LIMIT 200""").fetchall()
+                job_id,new_job_id,report_id,target_user_id,created_at FROM maintenance_log ORDER BY id DESC LIMIT 200""").fetchall()
     for job in jobs:
         job["error"] = EDIT_ERRORS.get(job["error_code"], job["error"])
-    return dict(stats=stats,jobs=jobs,versions=versions,reports=reports,logs=logs,featured=featured)
+    return dict(stats=stats,jobs=jobs,versions=versions,reports=reports,logs=logs,featured=featured,
+                operator={"id":user["id"],"name":user["display_name"]},site=ORIGINS[0],
+                review_policy=review_policy,
+                trend={period:[r for r in trend if r["period"]==period] for period in ("week","today")})
 
 
 def lookup(db,target,lock=False):
@@ -162,7 +187,7 @@ class Candidate(BaseModel):
     job_id: UUID
 
 
-@router.post("/admin/candidate")
+@admin_router.post("/admin/candidate")
 def inspect_candidate(data:Candidate,user=Depends(require_maintainer)):
     with connect() as db:
         row=db.execute("""SELECT evidence->>'prefix' AS prefix,evidence->'files' AS files
@@ -173,14 +198,14 @@ def inspect_candidate(data:Candidate,user=Depends(require_maintainer)):
     return inspect_files(row)
 
 
-@router.post("/admin/inspect")
+@admin_router.post("/admin/inspect")
 def inspect(data:Target,user=Depends(require_maintainer)):
     with connect() as db:
         version=lookup(db,data)
     return inspect_files(version)
 
 
-@router.post("/admin/retry",status_code=202)
+@admin_router.post("/admin/retry",status_code=202)
 def retry(data:Retry,user=Depends(require_maintainer)):
     with connect() as db:
         db.execute("SELECT pg_advisory_xact_lock(712405)")
@@ -203,7 +228,7 @@ def retry(data:Retry,user=Depends(require_maintainer)):
         return result
 
 
-@router.post("/admin/actions")
+@admin_router.post("/admin/actions")
 def decide(data:Decision,user=Depends(require_maintainer)):
     game,version,action=data.game_id,data.version,data.action
     with connect() as db:
@@ -217,7 +242,9 @@ def decide(data:Decision,user=Depends(require_maintainer)):
                  WHERE r.game_id=%s AND r.version_id=%s AND r.status='approved' AND r.owner_id=g.owner_id
                   AND r.manifest_sha=v.files->'manifest.json'->>'sha256'
                   AND r.cover_sha=v.files->'cover.png'->>'sha256'
-                  AND r.snapshot=jsonb_build_object('title',g.title,'author',g.author,'description',g.description,
+                  AND coalesce(r.snapshot->'artwork','{}'::jsonb)=g.artwork
+                  AND coalesce((r.snapshot->>'portfolio')::boolean,false)=g.portfolio_linked
+                  AND (r.snapshot-'artwork'-'portfolio')=jsonb_build_object('title',g.title,'author',g.author,'description',g.description,
                         'tag',g.tags[1],'controls',g.controls,'visibility',g.visibility)""",(game,version)).fetchone():
                 raise HTTPException(409,"只能由独立管理员恢复已审核且资料未变化的版本。")
         if row["revision"]!=data.revision:
@@ -238,9 +265,15 @@ def decide(data:Decision,user=Depends(require_maintainer)):
             isolate=action=="quarantine"
             if row["quarantined"]==isolate:
                 conflict()
-            db.execute("UPDATE game_versions SET quarantined=%s WHERE game_id=%s AND id=%s",
-                       (isolate,game,version))
-            db.execute("DELETE FROM preview_grants WHERE game_id=%s AND version_id=%s",(game,version))
+            # A restored copy has identical executable bytes. Isolate the complete
+            # family so a copy cannot bypass a decision on its source.
+            family=db.execute("""UPDATE game_versions v SET quarantined=%s
+                       WHERE v.game_id=%s AND coalesce(v.restore_root,v.id)=(
+                         SELECT coalesce(restore_root,id) FROM game_versions WHERE game_id=%s AND id=%s)
+                       RETURNING id""",(isolate,game,game,version)).fetchall()
+            affected=[v["id"] for v in family]
+            current=row["published_version_id"] in affected
+            db.execute("DELETE FROM preview_grants WHERE game_id=%s AND version_id=ANY(%s)",(game,affected))
             if isolate and current:
                 db.execute("UPDATE games SET status='withdrawn' WHERE id=%s",(game,))
         elif action in ("withdraw","restore"):
@@ -275,9 +308,9 @@ def decide(data:Decision,user=Depends(require_maintainer)):
             db.execute("UPDATE games SET moderation_changes=moderation_changes+1 WHERE id=%s",(game,))
             db.execute("""UPDATE publication_requests SET status='outdated',decided_at=now(),
                        reason='本次送审版本已隔离，请联系管理员。'
-                       WHERE game_id=%s AND version_id=%s AND status='pending'""",(game,version))
+                       WHERE game_id=%s AND version_id=ANY(%s) AND status='pending'""",(game,affected))
             db.execute("""DELETE FROM review_grants WHERE review_id IN
-                       (SELECT id FROM publication_requests WHERE game_id=%s AND version_id=%s)""",(game,version))
+                       (SELECT id FROM publication_requests WHERE game_id=%s AND version_id=ANY(%s))""",(game,affected))
         elif action!="keep":
             db.execute("""UPDATE publication_requests SET status='outdated',decided_at=now(),
                    reason='作品状态已变更，原审核单失效。请确认后重新提交。'

@@ -13,7 +13,8 @@ from starlette.concurrency import run_in_threadpool
 from quota import check_admission
 from policy import flagged
 from auth import protect_mutations, require_user, session_hash
-from services import cancel_active, BUCKET, CONTENT_ORIGIN, EDIT_ERRORS, connect, digest, read_object, store
+from presentation import creator_detail
+from services import COVERS, cancel_active, BUCKET, CONTENT_ORIGIN, connect, digest, read_object, store
 
 router = APIRouter(prefix="/api", dependencies=[Depends(protect_mutations)])
 UPLOAD_LIMIT = 5 * 1024 * 1024
@@ -159,17 +160,21 @@ def cancel(job_id: UUID, user=Depends(require_user)):
 
 
 SUMMARY="""
-    SELECT j.id,j.prompt,j.status,j.created_at,j.step,j.game_id,j.duration,j.tokens,j.version_id,
+    SELECT j.id,j.prompt,j.status,j.created_at,j.step,j.game_id,j.duration,j.version_id,
+           (SELECT count(*) FROM game_versions old WHERE old.game_id=v.game_id AND
+             (old.created_at,old.id)<=(v.created_at,v.id)) AS version_number,
+           coalesce(g.archived,false) AS archived,g.revision,
            j.base_job_id,j.is_edit,j.retry_of,j.completed_at,j.queue_position,v.metadata->>'title' AS title,
            coalesce(j.game_id,b.game_id) AS work_id,g.visibility,g.title AS live_title,
            (SELECT l.id FROM share_links l WHERE l.game_id=j.game_id AND g.published_version_id=j.version_id) AS link_id,
-           g.published_version_id AS live_version,v.released_at,j.error_code,
+           g.published_version_id AS live_version,v.released_at,
            coalesce((SELECT count(*) FROM play_sessions p WHERE p.game_id=j.game_id
              AND p.version_id=j.version_id AND p.feedback IS NOT NULL),0) AS feedback_count,
            credit.state AS credit_state,credit.day AS credit_day,
            coalesce(j.error_code='upload_failed' AND j.evidence ?& array['bundle','revision','cover','manifest'],false) AS retry_upload,
            (SELECT jsonb_build_object('id',r.id,'status',r.status,'created_at',r.created_at,
-            'decided_at',r.decided_at,'reason',r.reason,'snapshot',r.snapshot,'legacy',r.legacy)
+            'decided_at',r.decided_at,'reason',r.reason,'snapshot',r.snapshot,'legacy',r.legacy,
+            'auto_revision',r.auto_revision)
             FROM publication_requests r WHERE r.game_id=j.game_id AND r.version_id=j.version_id
             ORDER BY r.created_at DESC LIMIT 1) AS review,
            (SELECT r.job_id FROM publication_requests r WHERE r.game_id=j.game_id AND r.status='pending') AS pending_job,
@@ -217,15 +222,18 @@ def job(job_id: UUID,user=Depends(require_user)):
         item=db.execute(SUMMARY+" WHERE j.id=%s AND j.owner_id=%s",(job_id,user["id"])).fetchone()
         if not item:
             raise HTTPException(404,"任务不存在。")
-        item.update(db.execute("""SELECT j.started_at,j.events,j.asset_id,j.error,j.error_code,j.evidence->'visual' AS visual,
+        item.update(db.execute("""SELECT j.started_at,j.events,j.asset_id,j.error_code,j.evidence->'visual' AS visual,
             v.metadata->>'description' AS description,v.metadata->>'controls' AS controls,
-            v.metadata->'tags'->>0 AS tag,v.prefix,g.published_version_id,g.revision,
+            v.metadata->'tags'->>0 AS tag,g.published_version_id,g.revision,v.files AS private_files,
+            v.metadata->>'author' AS version_author,v.metadata->'artwork' AS artwork,
             (SELECT display_name FROM users WHERE id=j.owner_id) AS nickname,
+            (SELECT revision FROM publication_policy WHERE singleton) AS policy_revision,
+            EXISTS(SELECT 1 FROM publication_policy p JOIN users u ON u.id=p.enabled_by
+                   WHERE u.role='maintainer' AND u.id<>j.owner_id) AS auto_approval,
             (SELECT EXISTS(SELECT 1 FROM users WHERE role='maintainer' AND id<>j.owner_id)) AS can_submit
             FROM generation_jobs j LEFT JOIN games g ON g.id=j.game_id
             LEFT JOIN game_versions v ON (j.game_id,j.version_id)=(v.game_id,v.id)
             WHERE j.id=%s AND j.owner_id=%s""",(job_id,user["id"])).fetchone())
-        item["error"] = EDIT_ERRORS.get(item["error_code"], item["error"])
         item["history"]=db.execute(SUMMARY+""" WHERE j.game_id=%s AND j.owner_id=%s
                    ORDER BY j.created_at DESC""",(item["game_id"],user["id"])).fetchall()
         item["conversation"]=db.execute("""
@@ -239,7 +247,9 @@ def job(job_id: UUID,user=Depends(require_user)):
             )
             SELECT id,prompt,version_id,status FROM turns WHERE depth>0 ORDER BY depth DESC""",
             (job_id,user["id"],user["id"])).fetchall()
-        return item
+        files=item.pop("private_files") or {}
+        item["covers"]=[frame for frame,name in COVERS.items() if name in files]
+        return creator_detail(item)
 
 
 def verified(db, job_id, owner):
@@ -251,8 +261,9 @@ def verified(db, job_id, owner):
     """,(job_id,owner)).fetchone()
     if not row:
         raise HTTPException(404,"找不到已通过验证的版本。")
-    if (row["quarantined"] or row["status"]=="withdrawn" or row["evidence"].get("manifest")!=row["files"]["manifest.json"]["sha256"]
-            or row["evidence"].get("verdict")!="pass"):
+    manifest=row["files"].get("manifest.json",{}).get("sha256")
+    if (row["quarantined"] or row["status"]=="withdrawn" or not manifest or not row["evidence"]
+            or row["evidence"].get("manifest")!=manifest or row["evidence"].get("verdict")!="pass"):
         raise HTTPException(409,"该版本暂不可用。")
     return row
 

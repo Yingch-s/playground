@@ -1,7 +1,16 @@
 import type {Game} from "./catalog";
 
 export const controls = ["点按","滑动","拖动","长按","键盘"] as const;
-const recentKey = "playground.recent.v1";
+const legacyKeys = ["playground.recent.v1","playground.favorites.v1"];
+export function hasLegacy(){
+  try{return legacyKeys.some(key=>localStorage.getItem(key)!==null);}catch{return false;}
+}
+export function removeLegacy(){
+  try{legacyKeys.forEach(key=>localStorage.removeItem(key));return true;}catch{return false;}
+}
+export function listKey(type:"recent"|"favorites",owner:string){
+  return "playground."+type+".v2."+owner;
+}
 const returnKey = "playground.navigation.v1";
 
 // Published instructions are the only consistent source across legacy and current packages.
@@ -22,21 +31,20 @@ export function firstMove(game:Game,touch:boolean){
   return instruction || sentences[0] || game.description;
 }
 
-export function recentIds():string[]{
+export function readList(key:string):string[]{
   try{
-    const ids:unknown=JSON.parse(localStorage.getItem(recentKey)||"[]");
-    if(Array.isArray(ids))return [...new Set(ids.filter(x=>typeof x==="string"&&/^[a-z0-9-]{1,64}$/.test(x)))].slice(0,12);
+    const ids:unknown=JSON.parse(localStorage.getItem(key)||"[]");
+    if(Array.isArray(ids))return [...new Set(ids.filter(x=>typeof x==="string"&&/^[a-z0-9-]{1,64}$/.test(x)))];
   }catch{}
   return [];
 }
-export function remember(game:Game){
+
+export function remember(game:Game,owner:string){
   if(game.access)return;
+  const key=listKey("recent",owner);
   try{
-    localStorage.setItem(recentKey,JSON.stringify([game.id,...recentIds().filter(id=>id!==game.id)].slice(0,12)));
+    localStorage.setItem(key,JSON.stringify([game.id,...readList(key).filter(id=>id!==game.id)].slice(0,12)));
   }catch{}
-}
-export function clearRecent(){
-  try{localStorage.removeItem(recentKey);}catch{}
 }
 
 export type NavSource="discover"|"recent"|"next"|"direct"|"link";

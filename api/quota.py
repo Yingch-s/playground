@@ -7,11 +7,12 @@ from fastapi import APIRouter, Depends, HTTPException
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
-from auth import protect_mutations, require_maintainer, require_user
+from auth import protect_admin_mutations, protect_mutations, require_maintainer, require_user
 from roles import actor_lock
 from services import connect
 
 router = APIRouter(prefix="/api", dependencies=[Depends(protect_mutations)])
+admin_router = APIRouter(prefix="/api", dependencies=[Depends(protect_admin_mutations)])
 
 
 class Update(BaseModel):
@@ -50,10 +51,10 @@ def policy(db, *, exclusive=False):
 
 def platform_block(db,settings):
     if settings["paused"]:
-        return "平台暂时停止生成，历史作品和送审仍可使用。"
+        return "平台暂时停止生成，仍可查看和发布已有作品。"
     if settings["model_limit"] is not None and db.execute(
             "SELECT count(*) AS n FROM model_usage WHERE day=quota_day()").fetchone()["n"]>=settings["model_limit"]:
-        return "平台今日模型调用已达上限，北京时间 00:00 恢复。"
+        return "平台今日生成已达上限，北京时间零点恢复。"
     return ""
 
 
@@ -67,9 +68,9 @@ def check_admission(db,owner,mode):
         raise HTTPException(429,block)
     account=balance(db,owner)
     if account["paused"]:
-        raise HTTPException(403,"账号生成已暂停，可以继续查看作品和送审。")
+        raise HTTPException(403,"账号生成已暂停，仍可查看和发布已有作品。")
     if mode=="standard" and account["remaining"]==0:
-        raise HTTPException(429,"今日可用次数不足，预占在失败或取消后退回，每天北京时间 00:00 恢复。")
+        raise HTTPException(429,"今日剩余次数不足，失败或取消会退回所占次数。每天北京时间零点重置。")
 
 
 def statement(db,owner):
@@ -98,10 +99,10 @@ def quota(user=Depends(require_user)):
     with connect() as db:
         settings=policy(db)
         return {**statement(db,user["id"]),"reset_at":settings["reset_at"],"block":platform_block(db,settings),
-                "insecure_demo":"demo_http" in health(db)["modes"]}
+                "unencrypted":"demo_http" in health(db)["modes"]}
 
 
-@router.get("/admin/budget")
+@admin_router.get("/admin/budget")
 def budget(user=Depends(require_maintainer)):
     with connect() as db:
         settings=policy(db)
@@ -130,7 +131,7 @@ class Target(BaseModel):
     target: UUID
 
 
-@router.post("/admin/statement")
+@admin_router.post("/admin/statement")
 def admin_statement(data:Target,user=Depends(require_maintainer)):
     with connect() as db:
         return statement(db,data.target)
@@ -159,7 +160,7 @@ def summary(account):
     return {k:account[k] for k in ("allocation","adjustment","daily_limit","paused","held","spent","remaining")}
 
 
-@router.post("/admin/limits")
+@admin_router.post("/admin/limits")
 def set_limits(data:Limits,user=Depends(require_maintainer)):
     with connect() as db:
         db.execute("SELECT pg_advisory_xact_lock(712405)")
@@ -190,7 +191,7 @@ def policy_fields(row):
         k:str(row[k]) if row[k] is not None else None for k in ("azure_usd","azure_expiry","azure_checked_at")}
 
 
-@router.post("/admin/policy")
+@admin_router.post("/admin/policy")
 def set_policy(data:Policy,user=Depends(require_maintainer)):
     with connect() as db:
         db.execute("SELECT pg_advisory_xact_lock(712405)")

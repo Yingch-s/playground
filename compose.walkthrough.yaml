@@ -12,6 +12,9 @@ services:
   api:
     environment:
       PGDATABASE: playground_walkthrough
+  admin:
+    environment:
+      PGDATABASE: playground_walkthrough
   content:
     environment:
       PGDATABASE: playground_walkthrough

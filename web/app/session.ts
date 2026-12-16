@@ -1,14 +1,17 @@
 import {cookies} from "next/headers";
+import {signInPath} from "./destination";
 import {redirect} from "next/navigation";
 
 export type User = {
   id: string;
   email: string;
   display_name: string;
+  avatar:number;
+  portfolio_enabled:boolean;
+  portfolio_id:string;
   role: "creator" | "maintainer";
 };
 export type Workspace = {user: User; draft: {prompt: string; updated_at: string} | null};
-export type Overview = {user: User; stats: {accounts: number; published: number; versions: number}};
 
 export const backend = process.env.INTERNAL_API ?? "http://127.0.0.1:3410";
 
@@ -34,14 +37,10 @@ export async function currentUser(): Promise<User | null> {
   }
 }
 
-export async function protectedData(page: "create"): Promise<Workspace>;
-export async function protectedData(page: "admin"): Promise<Overview>;
-export async function protectedData(page: "create" | "admin") {
-  const response = await privateGet(page === "create" ? "create" : "admin/overview")
-    .catch(() => undefined);
+export async function protectedData(target="/create"):Promise<Workspace> {
+  const response = await privateGet("create").catch(() => undefined);
   if (response === undefined) redirect("/?notice=offline");
-  if (!response || response.status === 401) redirect("/?auth=" + page);
-  if (response.status === 403) redirect("/?notice=denied");
+  if (!response || [401,403].includes(response.status)) redirect(signInPath(target));
   if (!response.ok) redirect("/?notice=offline");
   return response.json();
 }

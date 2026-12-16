@@ -5,28 +5,20 @@ const allowed: Record<string, string> = {
   "auth/register": "POST",
   "auth/logout": "POST",
   "auth/me": "GET",
+  "auth/password": "POST",
+  "auth/logout-others": "POST",
   "create": "GET",
   "create/draft": "PUT",
-  "admin/overview": "GET",
   "assets": "POST",
   "reports": "POST",
+  "support/mine": "GET",
+  "support/status": "POST",
+  "support/send": "POST",
   "play/events": "POST",
   "audience": "POST",
-  "admin/feature": "POST",
   "shares/manage": "POST",
   "shares/resolve": "POST",
-  "admin/desk": "GET",
-  "admin/inspect": "POST",
-  "admin/candidate": "POST",
-  "admin/actions": "POST",
-  "admin/retry": "POST",
-  "admin/role": "POST",
-  "admin/reviews": "GET",
   "quota": "GET",
-  "admin/budget": "GET",
-  "admin/statement": "POST",
-  "admin/limits": "POST",
-  "admin/policy": "POST",
   "profile": "PUT",
   "inbox": "GET",
 };
@@ -40,13 +32,14 @@ async function proxy(request: Request, {params}: {params: Promise<{path: string[
   const path = (await params).path.join("/");
   const jobs = (request.method === "GET" && /^jobs(?:\/[a-f0-9-]{36}(?:\/cover)?)?$/.test(path))
     || (request.method === "POST" && (
-      /^jobs(?:\/[a-f0-9-]{36}\/(?:preview|publish|review|cancel))?$/.test(path) ||
+      /^jobs(?:\/[a-f0-9-]{36}\/(?:preview|publish|review|cancel|manage))?$/.test(path) ||
       /^reviews\/[a-f0-9-]{36}\/withdraw$/.test(path) ||
-      /^inbox\/[a-f0-9-]{36}\/read$/.test(path) ||
-      /^admin\/reviews\/[a-f0-9-]{36}\/(?:preview|decision)$/.test(path)));
+      /^inbox\/[a-f0-9-]{36}\/read$/.test(path)));
   if (!jobs && allowed[path] !== request.method) return error(404, "接口不存在。");
 
   const headers = new Headers();
+  const account = request.headers.get("x-playground-account");
+  if(account && /^[0-9a-f-]{36}$/.test(account))headers.set("X-Playground-Account",account);
   const cookie = await sessionCookie();
   if (cookie) headers.set("Cookie", cookie);
   let body: ArrayBuffer | undefined;

@@ -22,6 +22,10 @@
 .tryGame{min-width:0;overflow-wrap:anywhere}
 .tryGame p{line-height:1.7}
 .previewBar{margin:6px 0 9px}
+.draftNotice{display:flex;gap:4px 10px;align-items:center;flex-wrap:wrap;margin:7px 0;justify-content:inherit}
+.promptArea>.draftNotice{justify-content:center}
+.draftNotice button{font-size:13px;color:var(--aqua);min-height:25px}
+.draftNotice .missingImage{color:#ffc380}
 .waiting{min-height:220px;background:radial-gradient(ellipse at center,#14415e,#091329 72%)}
 .feature h1,.feature p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
 .feature h1{-webkit-line-clamp:1;max-width:min(68vw,800px)}

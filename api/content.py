@@ -8,11 +8,12 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Response
 from minio.error import S3Error
-from PIL import Image
+from PIL import Image, ImageOps
+from services import COVERS
 from starlette.middleware.gzip import GZipMiddleware
 from urllib3.exceptions import HTTPError
 
-from services import BUCKET, CONTENT_ORIGIN, ORIGINS, connect, read_object, store
+from services import ADMIN_ORIGIN, BUCKET, CONTENT_ORIGIN, ORIGINS, connect, read_object, store
 
 app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
 objects = store()
@@ -63,33 +64,55 @@ def health():
 def published(game_id, version):
     with connect() as db:
         return db.execute(
-            "SELECT prefix, files FROM published_games WHERE id = %s AND version = %s",
+            "SELECT prefix, files, artwork FROM discovery_cards WHERE id = %s AND version = %s",
             (game_id, version),
         ).fetchone()
 
 
 @lru_cache(maxsize=32)
-def thumbnail(key, digest, size):
+def thumbnail(key, digest, size, x=50, y=50, zoom=100, share=False):
     body = read_object(objects, key, {"size": size, "sha256": digest})
     with Image.open(io.BytesIO(body), formats=["PNG"]) as image:
-        image.thumbnail((960, 540), Image.Resampling.LANCZOS)
+        if image.width*image.height > 4_000_000:
+            raise ValueError
+        focus = x/100, y/100
+        if zoom > 100:
+            w,h = image.width*100/zoom,image.height*100/zoom
+            left,top = (image.width-w)*focus[0],(image.height-h)*focus[1]
+            image=image.crop((round(left),round(top),round(left+w),round(top+h)))
         output = io.BytesIO()
-        image.save(output, format="WEBP", quality=78)
+        if share:
+            ImageOps.fit(image,(1200,630),method=Image.Resampling.LANCZOS,centering=focus).save(output,"PNG")
+        else:
+            image.thumbnail((960, 540), Image.Resampling.LANCZOS)
+            image.save(output, format="WEBP", quality=78)
         return output.getvalue()
+
+
+@app.get("/covers/{game_id}/{version}.png")
+def social_image(game_id: str, version: str):
+    return cover_response(game_id,version,True)
 
 
 @app.get("/covers/{game_id}/{version}.webp")
 def cover(game_id: str, version: str):
-    # Recheck publication on every request, including on a thumbnail cache hit.
+    return cover_response(game_id,version,False)
+
+
+def cover_response(game_id,version,share):
+    # Recheck publication before every read, including cached and social previews.
     row = published(game_id, version)
-    if not row or "cover.png" not in row["files"]:
+    art = (row or {}).get("artwork") or {}
+    name = COVERS.get(art.get("frame","live"))
+    if not row or name not in row["files"]:
         raise HTTPException(404, "版本或文件未发布")
-    spec = row["files"]["cover.png"]
+    spec = row["files"][name]
     try:
-        preview = thumbnail(row["prefix"] + "cover.png", spec["sha256"], spec["size"])
+        preview = thumbnail(row["prefix"] + name, spec["sha256"], spec["size"],
+                            art.get("x",50),art.get("y",50),art.get("zoom",100),share)
     except (S3Error, ValueError, HTTPError, OSError) as exc:
         raise HTTPException(502, "封面暂时不可用") from exc
-    return Response(preview, media_type="image/webp")
+    return Response(preview, media_type="image/png" if share else "image/webp")
 
 
 @app.get("/games/{game_id}/{version}/{path:path}")
@@ -102,7 +125,7 @@ def preview(grant: str, game_id: str, version: str, path: str):
     with connect() as db:
         row = db.execute("""
             SELECT v.prefix, v.files FROM preview_grants p
-            JOIN sessions s ON s.token_hash=p.session_hash
+            JOIN sessions s ON s.token_hash=p.session_hash AND s.scope='player'
             JOIN games g ON g.id=p.game_id AND g.owner_id=s.user_id
             JOIN game_versions v ON (v.game_id,v.id)=(p.game_id,p.version_id)
             WHERE p.grant_hash=%s AND p.game_id=%s AND p.version_id=%s
@@ -122,7 +145,7 @@ def review(grant: str, game_id: str, version: str, path: str):
     with connect() as db:
         row = db.execute("""
             SELECT v.prefix,v.files FROM review_grants p
-            JOIN sessions s ON s.token_hash=p.session_hash
+            JOIN sessions s ON s.token_hash=p.session_hash AND s.scope='admin'
             JOIN users u ON u.id=s.user_id AND u.role='maintainer'
             JOIN publication_requests r ON r.id=p.review_id AND r.status='pending' AND r.owner_id<>u.id
             JOIN games g ON g.id=r.game_id AND g.owner_id=r.owner_id AND g.revision=r.revision
@@ -132,7 +155,9 @@ def review(grant: str, game_id: str, version: str, path: str):
               AND v.files->'manifest.json'->>'sha256'=r.manifest_sha
               AND v.files->'cover.png'->>'sha256'=r.cover_sha
         """,(key,game_id,version)).fetchone()
-    response = serve(row,path,f"{CONTENT_ORIGIN}/review/{grant}/")
+    if not ADMIN_ORIGIN:
+        raise HTTPException(404,"审核站未配置。")
+    response = serve(row,path,f"{CONTENT_ORIGIN}/review/{grant}/",review=True)
     if path == "index.html":
         with connect() as db:
             db.execute("UPDATE review_grants SET opened_at=now() WHERE grant_hash=%s",(key,))
@@ -148,7 +173,7 @@ def shared(grant:str,game_id:str,version:str,path:str):
     return serve(row,path,f"{CONTENT_ORIGIN}/shared/{grant}/")
 
 
-def serve(row, path, origin):
+def serve(row, path, origin, *, review=False):
     if not row or path not in row["files"]:
         raise HTTPException(404, "版本或文件未发布")
     spec = row["files"][path]
@@ -163,8 +188,9 @@ def serve(row, path, origin):
     standard=row["files"].get("phaser.min.js",{}).get("sha256")==PHASER_SHA
     engine_source=" 'sha256-6S3e8RG6QuktMWl5xzIxF1cJNojqGBBZHLeqKFjrp6c='" if standard else ""
     root = origin + row["prefix"]
+    ancestors=ADMIN_ORIGIN if review else " ".join(ORIGINS)
     policy = (
-        f"default-src 'none'; sandbox allow-scripts; frame-ancestors {' '.join(ORIGINS)}; "
+        f"default-src 'none'; sandbox allow-scripts; frame-ancestors {ancestors}; "
         f"base-uri 'none'; form-action 'none'; script-src {root}{engine_source}; "
         f"img-src {root} data: blob:; connect-src {root}; style-src 'unsafe-inline'"
     )

@@ -17,11 +17,19 @@ def change_role(db, target, role, reason, actor=None):
             "SELECT 1 FROM users WHERE role='maintainer' AND id<>%s",(target,)).fetchone():
         raise HTTPException(409,"请至少保留一位管理员。")
     db.execute("UPDATE users SET role=%s WHERE id=%s",(role,target))
+    if role=="creator":
+        disabled=db.execute("""UPDATE publication_policy SET enabled_by=NULL,revision=revision+1
+                         WHERE enabled_by=%s RETURNING revision""",(target,)).fetchone()
+        if disabled:
+            db.execute("""INSERT INTO maintenance_log(actor,action,reason)
+                VALUES (%s,'review_policy',%s)""",
+                (actor or target, f"原设置人已撤权，恢复人工审核 · 规则 {disabled['revision']}"))
     db.execute("DELETE FROM sessions WHERE user_id=%s",(target,))
     via="管理员" if actor else "本机操作员"
+    label={"creator":"创作者","maintainer":"管理员"}
     db.execute("""INSERT INTO maintenance_log(actor,action,reason,target_user_id)
                VALUES (%s,'role',%s,%s)""",
-               (actor or target, f"{via}将 {str(target)[:8]} 设为 {role} · {reason}",target))
+               (actor or target, f"{via}调整 {str(target)[:8]} · {label[row['role']]} → {label[role]} · {reason}",target))
     return {"ok":True}
 
 

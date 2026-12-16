@@ -6,12 +6,13 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, UUID4
 
-from auth import current_user,protect_mutations,require_maintainer,require_user
+from auth import protect_admin_mutations, current_user,protect_mutations,require_maintainer,require_user
 from roles import actor_lock
 from services import connect
 from sharing import grant_hash
 
 router=APIRouter(prefix="/api",dependencies=[Depends(protect_mutations)])
+admin_router = APIRouter(prefix="/api", dependencies=[Depends(protect_admin_mutations)])
 
 
 class GameRef(BaseModel):
@@ -91,6 +92,8 @@ def events(data:Visit,user=Depends(current_user)):
 def summary(db,game):
     # Each union-free grouping counts unique, version-scoped visits. NULL signals mean an old runtime.
     return db.execute("""SELECT v.id AS version,v.created_at,v.released_at,
+           (SELECT count(*) FROM game_versions old WHERE old.game_id=v.game_id AND
+             (old.created_at,old.id)<=(v.created_at,v.id)) AS version_number,
            (v.id=g.published_version_id AND g.status='published') AS live,
            count(p.session_hash) AS opened,count(*) FILTER(WHERE p.loaded) AS loaded,
            count(*) FILTER(WHERE p.ready) AS ready,count(*) FILTER(WHERE p.failed) AS failed,
@@ -112,9 +115,15 @@ def summary(db,game):
 @router.post("/audience")
 def audience(data:GameRef,user=Depends(require_user)):
     with connect() as db:
-        if user["role"]!="maintainer" and not db.execute("SELECT 1 FROM games WHERE id=%s AND owner_id=%s",
+        if not db.execute("SELECT 1 FROM games WHERE id=%s AND owner_id=%s",
                     (data.game_id,user["id"])).fetchone():
             raise HTTPException(404,"作品不存在。")
+        return summary(db,data.game_id)
+
+
+@admin_router.post("/admin/audience")
+def managed_audience(data:GameRef,user=Depends(require_maintainer)):
+    with connect() as db:
         return summary(db,data.game_id)
 
 
@@ -125,7 +134,7 @@ class Feature(GameRef):
     reason:str=Field(min_length=2,max_length=180,pattern=r"^[^\x00]*$")
 
 
-@router.post("/admin/feature")
+@admin_router.post("/admin/feature")
 def feature(data:Feature,user=Depends(require_maintainer)):
     with connect() as db:
         actor_lock(db,user)

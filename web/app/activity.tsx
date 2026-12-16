@@ -5,8 +5,7 @@ import {errorMessage,send} from "./client-api";
 import {remember,returnPath,type NavSource} from "./discovery";
 import type {Game} from "./catalog";
 
-export type PlaySignal="open"|"loaded"|"ready"|"start"|"complete"|"replay"|"next"|"failed";
-export const reactions = {fun:"好玩",unclear:"没看懂",hard:"太难",stuck:"卡住了"} as const;
+import {reactions,type PlaySignal} from "./labels";
 type Reaction=keyof typeof reactions;
 type Visit={game_id:string;version:string;visit:string;access?:string;source:NavSource;device:"touch"|"desktop";events:PlaySignal[]};
 const tabId=(game:Game)=>{
@@ -21,7 +20,7 @@ const tabId=(game:Game)=>{
   return visit;
 };
 
-export function usePlaySession(game:Game) {
+export function usePlaySession(game:Game,owner:string) {
   const [ready,setReady]=useState(false);
   const [failed,setFailed]=useState(false);
   const [finished,setFinished]=useState(false);
@@ -54,7 +53,7 @@ export function usePlaySession(game:Game) {
       if(event==="complete")setFinished(true);
       if(event==="start"||event==="replay")setFinished(false);
       if(data.events.includes(event))return;
-      if(event==="start"||event==="complete")remember(game);
+      if(event==="start"||event==="complete")remember(game,owner);
       data.events.push(event);
       dirty=true;
       if(event==="next")flush();else schedule();
@@ -67,7 +66,7 @@ export function usePlaySession(game:Game) {
       action.current=()=>{};
       visit.current=undefined;
     };
-  },[game]);
+  },[game,owner]);
   return {signal:(s:PlaySignal)=>action.current(s),finished,ready,failed,touch,back,visit};
 }
 

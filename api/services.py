@@ -8,9 +8,11 @@ from minio import Minio
 from psycopg.rows import dict_row
 from urllib3 import PoolManager, Timeout
 
+COVERS = {"live":"cover.png", "start":"cover-start.png", "win":"cover-win.png"}
 BUCKET = os.getenv("BUCKET", "playground")
 WEB_PORT = int(os.getenv("WEB_PORT", "3400"))
 CONTENT_PORT = int(os.getenv("CONTENT_PORT", "3411"))
+ADMIN_PORT = int(os.getenv("ADMIN_PORT", "3420"))
 
 # Keep the display text for previous jobs consistent without rewriting stored failures.
 EDIT_ERRORS = {
@@ -38,6 +40,19 @@ def configured_origins(web, games):
 
 ORIGINS, CONTENT_ORIGIN = configured_origins(
     os.getenv("PLAYGROUND_WEB_ORIGIN"), os.getenv("PLAYGROUND_GAME_ORIGIN"))
+
+
+def configured_admin_origin(origin):
+    if not origin:
+        # Public sites without a configured administrative host expose no review frames.
+        return None if ORIGINS[0].startswith("https://") else f"http://admin.localhost:{ADMIN_PORT}"
+    if origin in (*ORIGINS, CONTENT_ORIGIN) or not re.fullmatch(
+            r"https://(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}",origin):
+        raise ValueError("Set a separate HTTPS admin origin without a path or port")
+    return origin
+
+
+ADMIN_ORIGIN = configured_admin_origin(os.getenv("PLAYGROUND_ADMIN_ORIGIN"))
 
 
 def connect():

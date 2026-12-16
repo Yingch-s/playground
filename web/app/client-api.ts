@@ -2,10 +2,13 @@ export class RequestError extends Error {
   constructor(message: string, public status: number) {super(message);}
 }
 
+let account="";
+export function bindAccount(id:string){account=id;}
+
 export async function send<T>(path: string, payload: object, method = "POST"): Promise<T> {
   const response = await fetch("/api/" + path, {
     method, credentials: "same-origin", cache: "no-store",
-    headers: {"Content-Type": payload instanceof Blob ? payload.type : "application/json", "X-Playground-Request": "1"},
+    headers: {...(account?{"X-Playground-Account":account}:{}),"Content-Type": payload instanceof Blob ? payload.type : "application/json", "X-Playground-Request": "1"},
     body: method === "GET" ? undefined : payload instanceof Blob ? payload : JSON.stringify(payload),
   });
   const result = response.status === 204 ? null : await response.json();

@@ -9,6 +9,7 @@ x-backend: &backend
     PGPASSWORD: ${POSTGRES_PASSWORD:-demo-db-local}
     CONTENT_PORT: ${CONTENT_PORT:-3411}
     WEB_PORT: ${WEB_PORT:-3400}
+    ADMIN_PORT: ${ADMIN_PORT:-3420}
 
 x-storage: &storage
   <<: *database
@@ -71,6 +72,24 @@ services:
         condition: service_completed_successfully
     ports:
       - "127.0.0.1:${CONTENT_PORT:-3411}:8000"
+    healthcheck: *health
+  admin:
+    build:
+      context: .
+      dockerfile: admin/Dockerfile
+    environment: *storage
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:${ADMIN_PORT:-3420}:8000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    mem_limit: 512m
     healthcheck: *health
   runner:
     build: ./agent_lab/sandbox

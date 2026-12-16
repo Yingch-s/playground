@@ -1,3 +1,17 @@
+.libraryTools{display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:space-between;margin-bottom:18px}
+.libraryTools label{background:var(--panel);border:1px solid var(--line);border-radius:24px;display:flex;align-items:center;padding:10px 15px;gap:10px;color:var(--muted);flex:1;max-width:370px;min-width:min(235px,100%)}
+.libraryTools label:focus-within{border-color:var(--aqua)}.libraryTools input{color:white}
+.libraryTools .tabs{max-width:100%;min-width:0;overflow:auto;scrollbar-width:none;flex-wrap:nowrap}
+.libraryTools .tabs button{flex:none}
+.workNotice{margin:0 0 14px;font-size:14px}
+.manageRow{display:flex;align-items:center;justify-content:flex-start;gap:20px;flex-wrap:wrap}
+.workCard>.manageRow{padding-bottom:12px}
+.manageBtn{font-size:13px;color:var(--aqua);min-height:30px;font-weight:500}
+.manageBtn.unpublish{color:#ffb2a2}
+.confirmWork .danger{background:#c44650}
+.confirmWork .accessBody{overflow-wrap:anywhere}
+.confirmWork .accessBody p:not(.formError){color:#b8c5da;font-size:14px;line-height:1.8}
+@media(max-width:700px){.libraryTools label{max-width:none;font-size:16px}.manageBtn{min-height:38px}}
 .workCard,.independent{padding:19px 22px;background:var(--panel);border-radius:18px;border:1px solid var(--line);margin-bottom:16px}
 .workMain{display:flex;align-items:center;gap:20px;padding:0 0 15px}
 .workMain small,.attempt small{display:block;line-height:1.7}
