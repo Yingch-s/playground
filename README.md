@@ -2,9 +2,9 @@
 
 写下玩法，让 AI 生成网页游戏。你可以边试玩边改规则，**发布后朋友点开链接就能玩。**
 
-[![播放 Playground 短片《第五朵》。把一句话，变成一局游戏。时长 1 分钟](docs/media/playground-promo.jpg)](docs/media/playground-promo-720p.mp4)
+https://github.com/user-attachments/assets/ef7de893-3f23-4ebd-be31-8bd3ce8c0136
 
-[观看《第五朵》 · 01:00](docs/media/playground-promo-720p.mp4)　一张小飞机插画和一句话，变成朋友能玩的《星夜信使》。
+**《第五朵》 · 01:00**　一张小飞机插画和一句话，变成朋友能玩的《星夜信使》。[MP4 文件 · 9.15 MiB](docs/media/playground-promo-720p.mp4)
 
 短片使用预设模型回复，压缩了等待时间。你也可以跟着[示例项目](docs/guide.md#不接模型体验创作)试做这款游戏。
 
