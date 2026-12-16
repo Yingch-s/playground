@@ -190,7 +190,10 @@ class Budget:
                 query = data.get("brief", "") + " " + " ".join(data.get("observations") or [])
                 if chosen:
                     reduced["source_blocks"] = [chosen[n] for n in sorted(chosen)]
-                    if len(encode(reduced, True)) > target:
+                    pinned_body = encode(reduced, True)
+                    if len(pinned_body) > target:
+                        if minimal and len(pinned_body) <= cap:
+                            return done(pinned_body, "blocks", len(chosen))
                         continue
                 for i in index.ranked(query):
                     if i in chosen:
@@ -200,7 +203,11 @@ class Budget:
                     body = encode(reduced, True)
                     if len(body) <= target:
                         chosen = trial
-                    elif chosen:
+                    else:
+                        # Reduce metadata before borrowing the soft tool reserve. Never skip the
+                        # best match just because an unrelated, shorter block would fit.
+                        if minimal and not chosen and len(body) <= cap:
+                            return done(body, "blocks", len(trial))
                         break
                 if chosen:
                     reduced["source_blocks"] = [chosen[n] for n in sorted(chosen)]

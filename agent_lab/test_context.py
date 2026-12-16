@@ -63,6 +63,23 @@ class Compression(unittest.TestCase):
         body, _ = Budget(16384, "edit").fit("m", "edit", "guide", data, index, [], [])
         self.assertIn("潮汐花园", "".join(x["text"] for x in content(json.loads(body))["source_blocks"]))
 
+    def test_small_window_keeps_the_best_match_ahead_of_a_short_tail(self):
+        source = "X" * 960 * 30 + "const targetSymbol='蓝花';".ljust(960, "y") + "// end"
+        index = SourceIndex(source)
+        data = {"brief": "修改 targetSymbol", "source": source, "plan": design()}
+        budget = Budget(16384, "edit")
+        declarations = ToolBox("edit", data).declarations()
+        # Leave just enough space for the best match to use part of the soft tool reserve.
+        guide = "g" * 4300
+        raw, stats = budget.fit("m", "edit", guide, data, index, declarations, [])
+        view = content(json.loads(raw))
+        self.assertEqual(stats["mode"], "blocks")
+        self.assertIn(index.block(30), view["source_blocks"])
+        self.assertLessEqual(len(raw), budget.limit)
+        self.assertGreater(len(raw), budget.limit - budget.limit // 4)
+        with self.assertRaises(BudgetExceeded):
+            budget.fit("m", "edit", guide, data, index, declarations, [], retry_limit=len(raw)-1)
+
     def test_summary_and_reserved_capacity_for_every_role(self):
         for role in ("plan", "implement", "repair", "edit", "edit_source"):
             with self.subTest(role=role):
