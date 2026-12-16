@@ -1,9 +1,11 @@
 export const steps:Record<string,string> = {
+  context:"上下文预算",overflow:"重新分配预算",tool:"工具调用",tool_fallback:"兼容模式",constraints:"保护原版规则",palette:"画面对比",
   restore:"恢复草稿",cancelled:"任务已取消",visual:"视觉评审",resume:"恢复进度",review:"确定验收规则",edit:"修改游戏代码",
   backoff:"自动重试",reuse:"复用游戏包",queued:"等待开始",asset:"读取图片",planner:"策划玩法",implement:"编写游戏",package:"组装游戏包",
   verify:"浏览器试玩",repair:"修复游戏",accept:"确认结果",fail:"检查结果",upload:"保存版本",done:"生成完成"
 };
 export const creatorSteps:Record<string,string>={
+  context:"整理创作内容",overflow:"调整处理范围",tool:"查阅资料",tool_fallback:"继续制作",constraints:"核对原版",palette:"对比画面",
   queued:"排队中",asset:"读取图片",planner:"规划玩法",review:"确定规则",implement:"制作游戏",
   edit:"修改游戏",package:"准备试玩",verify:"试玩检查",visual:"检查文字显示",repair:"自动修复",
   backoff:"稍后重试",resume:"继续生成",reuse:"恢复进度",accept:"试玩通过",fail:"试玩未通过",

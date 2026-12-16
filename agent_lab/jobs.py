@@ -60,8 +60,10 @@ def heartbeat(job):
         thread.join(timeout=1)
 
 
-def event(job, step, message, elapsed=0, tokens=0, attempt=0, checkpoint=None):
+def event(job, step, message, elapsed=0, tokens=0, attempt=0, checkpoint=None, metrics=None):
     item={"step":step,"message":message[:240],"ms":elapsed,"tokens":tokens,"revision":attempt}
+    if metrics:
+        item["metrics"] = metrics
     change(job,"events=events || %s,checkpoint=coalesce(%s,checkpoint)",
            (Jsonb([item]),Jsonb(checkpoint) if checkpoint else None))
 
@@ -114,6 +116,9 @@ def folder_for(job_id, run):
 def fingerprint(job, sprite, base):
     data=[2,str(job["id"]),str(job["owner_id"]),str(job["base_job_id"]),job["is_edit"],
           job["prompt"],digest(sprite or b""),digest(base["source"].encode()) if base else None]
+    if base:
+        # Bind a resumed edit to the same branch memory and validation contract as its source.
+        data.append(digest(json.dumps([base.get("design"), base.get("history")], sort_keys=True).encode()))
     return digest(json.dumps(data).encode())
 
 

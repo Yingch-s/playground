@@ -15,9 +15,34 @@ import {Support} from "./support";
 
 type Version={owned:boolean;visibility:string;featured_rank:number|null;game_id:string;version:string;title:string;description:string;tag:string;author:string;revision:number;
   status:string;published_version_id:string;quarantined:boolean;prefix:string;objects:number;created_at:string;released_at:string};
+type Trace={node?:string;before?:number;after?:number;mode?:string;blocks?:number;limit?:number;reserved?:number;
+  name?:string;ok?:boolean;size?:number;protected?:number;palette?:boolean;visible?:boolean;toward_color?:number;checked_frames?:number;folded?:boolean};
+type EventLine={step:string;ms:number;tokens:number;metrics?:Trace};
+
+function stepDetail(ev:EventLine){
+  const m=ev.metrics;
+  if(m){
+    const role=({plan:"策划",implement:"实现",edit:"修改",edit_source:"完整脚本",repair:"修复"} as Record<string,string>)[m.node||""]||"";
+    if(ev.step==="context"&&m.before&&m.after&&m.limit){
+      const percent=Math.max(0,Math.round((1-m.after/m.before)*100));
+      const kb=(bytes:number)=>(bytes/1024).toFixed(1);
+      return role+" · "+kb(m.after)+" / "+kb(m.limit)+" KiB"+
+        (m.mode==="blocks"?" · "+m.blocks+" 段":"")+(percent?" · 压缩 "+percent+"%":"")+
+        (m.folded?" · 已归纳工具结果":"")+" · 预留输出 "+m.reserved;
+    }
+    if(ev.step==="tool")return role+" · "+m.name+" · "+(m.ok?"已读取":"请求被拒绝")+" · "+m.size+" B";
+    if(ev.step==="overflow")return role+" · 输入上限 "+m.limit+" B";
+    if(ev.step==="tool_fallback")return role+" · 本轮停用工具";
+    if(ev.step==="constraints")return (m.palette?"保留原版玩法 · ":"")+"校正 "+m.protected+" 项";
+    if(ev.step==="palette")return (m.visible?"检测到变色":"未确认变色")+" · "+m.checked_frames+" 组画面";
+  }
+  return (ev.ms<1000?ev.ms+" ms":(ev.ms/1000).toFixed(1)+" 秒")+
+    (ev.tokens>0?" · "+ev.tokens.toLocaleString()+" tokens":"");
+}
+
 type Job={id:string;status:string;step:string;duration:number;tokens:number;title:string;error:string;error_code:string;candidate:boolean;
   retry_of:string;retried:string;game_id:string;version_id:string;base_job_id:string;prefix:string;created_at:string;repairs:number;
-  events:{step:string;ms:number;tokens:number}[]|null};
+  events:EventLine[]|null};
 type Report={id:string;game_id:string;version:string;reason:string;title:string;created_at:string;resolution:string};
 type Entry={actor:string;target_user_id:string|null;reason:string;action:string;game_id:string;version_id:string;report_id:string;
   job_id:string;new_job_id:string;created_at:string};
@@ -225,7 +250,7 @@ export function Desk({page:tab}:{page:Page}){
           <hr/><h3>步骤记录</h3>
           {!j.events?.length&&<small>暂无已完成步骤</small>}
           {j.events?.map((ev,i)=><div className="between stepLine" key={i}><span>{steps[ev.step]}</span>
-            <small>{ev.ms<1000?ev.ms+" ms":(ev.ms/1000).toFixed(1)+" 秒"} {ev.tokens>0?" · "+ev.tokens.toLocaleString()+" tokens":""}</small></div>)}
+            <small>{stepDetail(ev)}</small></div>)}
         </>}
         {r&&<><p className="complaint">{r.reason}</p><small>{date(r.created_at)} · {r.resolution?actions[r.resolution]:"等待核实"}</small></>}
         {v&&<>

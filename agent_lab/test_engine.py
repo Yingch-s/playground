@@ -183,6 +183,15 @@ class EditRecovery(TestCase):
 
 
 class Checkpoints(TestCase):
+    def test_resume_detects_changed_branch_context(self):
+        job = dict(id=1, owner_id=2, base_job_id=3, is_edit=True, prompt="keep")
+        original = dict(source="script", design={"title": "A", "win_score": 5}, history={"turns": 5})
+        key = jobs.fingerprint(job, None, original)
+        other_order = {**original, "design": {"win_score": 5, "title": "A"}}
+        self.assertEqual(key, jobs.fingerprint(job, None, other_order))
+        for changed in ({"history": {"turns": 8}}, {"design": {"title": "B", "win_score": 5}}):
+            self.assertNotEqual(key, jobs.fingerprint(job, None, {**original, **changed}))
+
     def test_expired_lease_is_fenced(self):
         # All queue writes below resolve to this session's temporary table.
         with jobs.connect() as db:

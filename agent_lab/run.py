@@ -13,7 +13,7 @@ for k in ("LANGSMITH_TRACING", "LANGCHAIN_TRACING_V2", "LANGCHAIN_TRACING"):
 
 from langgraph.graph import START, END, StateGraph
 from gateway import DATA, LabError, Responses
-from rules import freeze
+from edit_policy import color_only, compare_palette, constrain, same_code
 from agents import generate, plan, Spec, OpenSpec, MAX_SCRIPT_BYTES
 from cases import BRIEFS, PROBES, TOUCH, probes
 
@@ -37,6 +37,14 @@ class State(TypedDict, total=False):
 
 
 def graph(client, case, brief, folder, log, draft_only=False, *, sprite=None, started=None, base=None, entry="planner", checkpoint=None):
+    baseline_ready = False
+    check_color = bool(base and color_only(brief, base["design"].get("win_score")))
+
+    def scope(report=None):
+        if hasattr(client, "scope"):
+            client.scope = {**(base or {}), "sprite": bool(sprite), "visual": (report or {}).get("visual")}
+    scope()
+
     def planner(s):
         target = folder / "spec.json"
         schema = OpenSpec if case == "custom" else Spec
@@ -48,7 +56,10 @@ def graph(client, case, brief, folder, log, draft_only=False, *, sprite=None, st
         return {"spec": spec}
 
     def review(s):
-        spec = freeze(s["spec"], brief)
+        spec = constrain(s["spec"], brief, base)
+        if base and hasattr(client, "trace"):
+            protected = sum(1 for key in spec if spec[key] != s["spec"].get(key))
+            client.trace("constraints", {"protected": protected, "palette": check_color})
         save(folder / "spec.json", spec)
         desk, touch = probes(case, spec)
         save(folder / "tests.json", {"desktop": desk, "touch": touch})
@@ -70,7 +81,7 @@ def graph(client, case, brief, folder, log, draft_only=False, *, sprite=None, st
         path = folder / str(s["attempt"])
         path.mkdir(exist_ok=True)
         source = s["source"]
-        if base and source == base["source"]:
+        if base and same_code(base["source"], source):
             raise LabError("edit_unchanged")
         if len(source.encode()) > MAX_SCRIPT_BYTES or "\x00" in source:
             raise LabError("source_size")
@@ -81,10 +92,30 @@ def graph(client, case, brief, folder, log, draft_only=False, *, sprite=None, st
         return {"status": "draft"}
 
     def verify(s):
+        nonlocal baseline_ready
         from verify import validate
         path = folder / str(s["attempt"])
         params = {"sprite":sprite} if sprite else {}
         report = validate(case, path, s["source"], s["spec"], **params)
+        if check_color and report["verdict"] == "pass":
+            reference = folder / "selected-base"
+            if not baseline_ready:
+                reference.mkdir(exist_ok=True)
+                if not base["design"].get("win_path") or not base["design"].get("loss_path"):
+                    raise LabError("edit_reference_missing")
+                original = validate(case, reference, base["source"], base["design"], **params)
+                if original["verdict"] != "pass":
+                    reason = "isolated_runner_failed" if original["verdict"] == "runner_failure" else "edit_reference_missing"
+                    raise LabError(reason)
+                baseline_ready = True
+            metric = compare_palette(reference, path, brief)
+            report["palette"] = metric
+            if hasattr(client, "trace"):
+                client.trace("palette", metric)
+            if not metric["visible"]:
+                report["issues"].append("No visible change toward the requested color in matched frames. "
+                                        "Fix the requested color only. Preserve the original controls and score.")
+                report.update(verdict="fixable", category="candidate")
         review = path / "review.json"
         if review.exists() and report["verdict"] in ("pass","fixable"):
             item = read(review)
@@ -108,6 +139,7 @@ def graph(client, case, brief, folder, log, draft_only=False, *, sprite=None, st
     def repair(s):
         nxt = s["attempt"] + 1
         target = folder / str(nxt) / "game.js"
+        scope(s["report"])
         source = target.read_text(encoding="utf8") if target.exists() else generate(
             client, brief, s["spec"], s["source"], s["report"]["issues"][:7], sprite=bool(sprite))
         if source == s["source"]:

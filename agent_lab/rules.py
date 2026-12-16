@@ -43,9 +43,15 @@ def actions(path, *, touch=False):
     return path
 
 
+TERMINAL_SCORE = re.compile(
+    r"(?:通关|胜利|成功|获胜|最终|满分)\s*(?:时|后)?\s*"
+    r"(?:总计|总分|获得|得分|得|为|是|达到|应为|仍为|保持|改为|改成|[:：]){0,3}\s*"
+    r"(\d{1,6})\s*分(?!钟|之)|(?<![\d.])(\d{1,6})\s*分\s*(?:即|就|才)?(?:通关|获胜|胜利)")
+
+
 def score_in_brief(brief):
     # Only adopt an unambiguous, explicitly named terminal score. Never treat time as points.
-    hits = re.findall(r"(?:通关|胜利|成功|获胜|最终|满分)\s*(?:时|后)?\s*(?:总计|总分|获得|得分|得|为|是|达到|应为|改为|改成|[:：]){0,3}\s*(\d{1,6})\s*分(?!钟|之)|(?<![\d.])(\d{1,6})\s*分\s*(?:即|就|才)?(?:通关|获胜|胜利)", brief)
+    hits = TERMINAL_SCORE.findall(brief)
     values = {int(a or b) for a,b in hits}
     if len(values)==1:
         return values.pop()

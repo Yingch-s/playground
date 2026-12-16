@@ -67,6 +67,11 @@ def cancel_during_planning(db,owner):
             reader.start()
             try:
                 require(waiting.wait(5),"local model request not received")
+                before=db.execute("SELECT events FROM generation_jobs WHERE id=%s",(identity,)).fetchone()["events"]
+                require([e["step"] for e in before]==["context"] and
+                        before[0]["metrics"]["node"]=="plan" and
+                        0 < before[0]["metrics"]["after"] <= before[0]["metrics"]["limit"],
+                        "expected bounded planning context before dispatch")
                 started=time.monotonic()
                 require(cancel_active(db,identity,owner),"cancel in-flight model call")
                 reader.join(timeout=14)
@@ -78,7 +83,11 @@ def cancel_during_planning(db,owner):
                 reader.join(2)
     row=db.execute("SELECT status,model_calls,events FROM generation_jobs WHERE id=%s",(identity,)).fetchone()
     require(row["status"]=="cancelled" and row["model_calls"]==1 and
-            [e["step"] for e in row["events"]]==["cancelled"],"late model event")
+            row["events"][:-1]==before and row["events"][-1]["step"]=="cancelled","late model event")
+    usage=db.execute("""SELECT node,ok,finished_at FROM model_usage
+                     WHERE job_id=%s AND ordinal=1""",(identity,)).fetchone()
+    require(usage and usage["node"]=="plan" and usage["ok"] is False and usage["finished_at"] is not None,
+            "cancelled request not accounted for")
     return elapsed
 
 

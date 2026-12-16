@@ -53,6 +53,8 @@ PLAYGROUND_MODEL=your-model
 PLAYGROUND_MODEL_API_KEY=
 ```
 
+[上下文配置](agent-context.md)也放在这个文件。默认 `PLAYGROUND_CONTEXT_TOKENS=32768`，程序为输出和额外开销留出空间。修改长脚本时启用按需检索。服务不支持原生函数调用时，可设 `PLAYGROUND_AGENT_TOOLS=off`。变更后需重建 Worker 容器。
+
 只有 Worker 读取该文件。密钥更新后，等当前任务结束再执行 `docker compose up -d --no-deps --force-recreate worker`。默认要求 HTTPS。临时明文 HTTP 需要将本地 `PLAYGROUND_ALLOW_HTTP_FOR` 设为与基址完全相同的值。明文可能暴露密钥、创意文字和模型返回的代码。请只用专用测试凭据和无敏感信息的内容。未配置模型时可正常浏览、登录和游玩，工作室会提示生成服务暂时不可用，具体原因在管理站查看。
 
 ### 从创意到分享链接
@@ -70,7 +72,9 @@ PLAYGROUND_MODEL_API_KEY=
 
 试玩自己生成的游戏，在「继续修改」输入一句改动，例如「把成功区间加宽到第 45 帧至第 75 帧，其他保持不变」。工作室会读取选中版本的规则与代码交给模型，沿用原图，应用局部补丁。修改期间可以试玩原版，完成后可切换「本次修改」与「修改前」。每次修改单独生成草稿，发布前游客仍看到原版。样例是公开快照，没有导入账号，不能作为当前用户的修改来源。
 
-遇到补丁格式错误或无法定位原代码时，工作室会显示原因并自动尝试纠正一次。若仍无法应用，系统会在调用预算内尝试让模型返回修改后的完整脚本，检查改动范围，再按原流程组包和试玩。自动纠正会消耗模型调用额度。任务最终失败时，可在「作品」打开失败记录，点击「重试修改」沿用原需求和来源版本。
+遇到补丁格式错误或无法定位原代码时，工作室会显示原因并自动尝试纠正一次。若仍无法应用，且完整原文能放进窗口，系统会在调用预算内尝试让模型返回修改后的完整脚本，检查改动范围，再按原流程组包和试玩。自动纠正会消耗模型调用额度。任务最终失败时，可在「作品」打开失败记录，点击「重试修改」沿用原需求和来源版本。
+
+从旧版修改会沿用所选版本的历史。较长的游戏会自动选择相关代码，必要时查询其他片段。纯配色修改会比对原版画面和得分。若系统提示处理内容过多，请把需求按对象拆开，例如先改背景，再调整计分。已发布版本和之前的草稿会保留。
 
 可展开「创作进度」查看策划、修改、自动试玩、修复或恢复步骤。生成期间重启 Worker，约 30 秒内租约到期后，空闲 Worker 可认领原任务并从最近一次完成的节点继续。模型请求发出后、结果保存前中断，可能再次请求并计费。保留 PostgreSQL 和任务卷才能恢复。
 
@@ -165,7 +169,7 @@ docker compose ps -a
 docker compose logs init
 docker compose exec -T api python -m unittest -v test_auth test_release test_quota
 docker compose exec -T content python -m unittest -v test_contract
-docker compose exec -T worker python -m unittest -v test_lab test_engine test_browser test_benchmark test_review test_budget
+docker compose exec -T worker python -m unittest -v test_lab test_engine test_browser test_benchmark test_review test_budget test_context
 docker compose logs --tail 30 worker runner
 docker compose down
 ```

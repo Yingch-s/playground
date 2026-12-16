@@ -30,7 +30,7 @@ jobs:
         run: |
           docker compose exec -T api python -m unittest -v test_auth test_release test_quota
           docker compose exec -T content python -m unittest -v test_contract
-          docker compose exec -T worker python -m unittest -v test_lab test_engine test_browser test_benchmark test_review test_budget
+          docker compose exec -T worker python -m unittest -v test_lab test_engine test_browser test_benchmark test_review test_budget test_context
       - name: Run published games in Chrome on desktop and phone viewports
         run: |
           python3 -m venv "$RUNNER_TEMP/visitor"

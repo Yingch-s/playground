@@ -275,6 +275,21 @@ class Authentication(unittest.TestCase):
         for term in ("tokens","manifest.json","密钥","debug","bounds","http_401"):
             self.assertNotIn(term,str(result))
 
+    def test_creator_context_events_hide_diagnostics(self):
+        from presentation import creator_detail
+        item = {"status":"failed", "error_code":"model_context_limit", "retry_upload":False,
+                "events":[{"step":"context","metrics":{"mode":"full","limit":123456}},
+                          {"step":"context","metrics":{"mode":"blocks","before":78901}},
+                          {"step":"tool","message":"private", "metrics":{"name":"read_rules","ok":True}},
+                          {"step":"palette","metrics":{"visible":False}}]}
+        view = creator_detail(item)
+        self.assertEqual([e["step"] for e in view["events"]],["context","tool","palette"])
+        self.assertIn("分几次",view["error"])
+        self.assertIn("原版规则",view["events"][1]["message"])
+        self.assertEqual(view["events"][-1]["state"],"problem")
+        for secret in ("metrics","private","123456","78901","read_rules"):
+            self.assertNotIn(secret,str(view))
+
     def test_legacy_edit_error(self):
         owner = self.sign()
         self.sign(email=self.other)

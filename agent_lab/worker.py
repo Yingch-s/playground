@@ -15,6 +15,7 @@ from gateway import DATA, LabError, Responses, transport
 from jobs import OWNER, change, claim, event, finish_call, fingerprint, folder_for, heartbeat, reserve, restore, snapshot
 from run import graph, read
 from rules import score_in_brief
+from edit_policy import remember
 from policy import flagged
 from services import BUCKET, EDIT_ERRORS, connect, digest, read_object, store
 from verify import bundle, package_digest, raw_file
@@ -89,6 +90,9 @@ def stage(job, result, folder, sprite):
     evidence={"manifest":digest(data["manifest.json"]),"verdict":"pass","bundle":report["bundle_hash"],
               "observations":report["observations"],"sprite_drawn":report.get("spriteDrawn"),
               "visual":report.get("visual"),"revision":result["attempt"],"checks":spec["checks"],"design":spec}
+    evidence["history"] = remember(job.get("history"), job["prompt"], version, spec)
+    if "palette" in report:
+        evidence["palette"] = report["palette"]
     with connect() as db:
         if job.get("target"):
             source_game(db,job,lock=True)
@@ -112,7 +116,7 @@ def stage(job, result, folder, sprite):
 
 
 def source_game(db,job,lock=False):
-    row=db.execute("""SELECT g.id,j.evidence,j.asset_id,j.prompt,v.files,v.prefix,v.metadata FROM games g JOIN generation_jobs j ON j.game_id=g.id
+    row=db.execute("""SELECT g.id,j.evidence,j.asset_id,j.prompt,j.version_id,v.files,v.prefix,v.metadata FROM games g JOIN generation_jobs j ON j.game_id=g.id
                    JOIN game_versions v ON v.game_id=g.id AND v.id=j.version_id
                    WHERE j.id=%s AND j.owner_id=%s AND g.owner_id=j.owner_id
                    AND g.status<>'withdrawn' AND NOT v.quarantined""" + (" FOR UPDATE OF g,v" if lock else ""),
@@ -178,6 +182,9 @@ def execute(job,register_interrupt=None):
             source=read_object(store(),row["prefix"]+"game.js",files["game.js"]).decode()
             base={"source":source,"design":evidence.get("design") or {
                 **row["metadata"],"initial_idea":row["prompt"],"checks":evidence.get("checks",[])}}
+            job["history"] = evidence.get("history") or remember(
+                None, row["prompt"], row["version_id"], base["design"])
+            base["history"] = job["history"]
     if flagged(job["prompt"]):
         raise LabError("content_rejected")
     sprite=None
@@ -204,6 +211,11 @@ def execute(job,register_interrupt=None):
         def __init__(self):
             self.usage=[{} for _ in range(job["model_calls"])]
             self.client=None
+            self.scope = {}
+
+        def trace(self, kind, metrics):
+            # Bounded measurements only. Never persist model text or arguments.
+            event(job, kind, "", metrics=metrics)
 
         def on_patch_retry(self, reason, fallback):
             issue = {"json": "修改内容的 JSON 格式有误", "schema": "修改字段不符合要求",
@@ -213,7 +225,7 @@ def execute(job,register_interrupt=None):
             event(job, "backoff", f"{issue}，{action}")
             print(f"job={job_id} patch_issue={reason} fallback={fallback}", flush=True)
 
-        def ask(self,*args):
+        def ask(self,role,instructions,data):
             if not self.client:
                 self.client=Responses(os.environ.get("PLAYGROUND_ALLOW_HTTP_FOR"))
                 if register_interrupt:
@@ -222,7 +234,11 @@ def execute(job,register_interrupt=None):
                 self.client.reserve=lambda: reserve(job)
                 self.client.on_finish=lambda record: finish_call(job,record)
                 self.client.on_retry=lambda: event(job,"backoff","模型网关暂时不可用，2 秒后重试一次")
-            return self.client.ask(*args)
+            self.client.scope = self.scope
+            self.client.on_trace = self.trace
+            if self.scope.get("history"):
+                data = {**data, "history": self.scope["history"]}
+            return self.client.ask(role, instructions, data)
 
     def started(step,attempt):
         change(job,"step=%s",(step,))
@@ -273,6 +289,8 @@ def execute(job,register_interrupt=None):
     if result["status"]!="verified":
         if (result.get("report") or {}).get("verdict")=="runner_failure":
             raise LabError("isolated_runner_failed")
+        if (result.get("report") or {}).get("palette", {}).get("visible") is False:
+            raise LabError("edit_not_visible")
         raise LabError("verification_failed")
     started("upload",result["attempt"])
     stage(job,result,folder,sprite)
@@ -287,6 +305,10 @@ def explain(err):
            "platform_budget":"平台今日模型调用额度已用完。未扣创作次数，请在北京时间 00:00 后重试。",
            "platform_paused":"平台已暂停生成，本次未扣创作次数。",
            "model_request_budget":"本次模型调用已到上限，请简化玩法。"}
+    if err in ("model_context_limit", "model_output_limit"):
+        return "当前游戏内容较多，已保留原版。请拆分修改或精简玩法后重试。"
+    if err == "edit_reference_missing":
+        return "暂时无法核对原版画面，请保留原版并换一个版本重试。"
     if err in known:
         return known[err]
     if err in ("model_config_invalid","plaintext_requires_explicit_endpoint"):

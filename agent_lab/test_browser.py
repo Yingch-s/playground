@@ -1,4 +1,5 @@
 """Run with the Compose worker and network-disabled runner. No model credentials required."""
+import json
 import os
 from pathlib import Path
 import tempfile
@@ -67,6 +68,34 @@ class BrowserChecks(unittest.TestCase):
                 self.assertEqual(model.ask.call_args.args[0], "edit_source")
                 result = self.run_case(edited, win, loss)
                 self.assertEqual(result["verdict"], expected, result["issues"])
+
+    def test_color_edit_checks_the_selected_version_and_repairs_invisible_patch(self):
+        from run import graph
+
+        base = OpenSpec(
+            title="Gesture", goal="Reach the right", controls="Move",
+            rules=["Right", "12 frames"], checks=["Win", "Lose"], art="Blue",
+            win_score=5, loss_score=0, win_path=[["drag", 150, 200, 820, 200, 12]],
+            loss_path=[["drag", 150, 200, 410, 200, 12]],
+        ).model_dump()
+        model = Mock(usage=[])
+        model.ask.side_effect = [
+            json.dumps({**base, "win_score": 6, "win_path": [["click", 100, 100]]}),
+            json.dumps({"edits": [{"before": "let phase=", "after": 'const unused="#f2bd82";let phase='}]}),
+            json.dumps({"edits": [{"before": "#28b6b1", "after": "#f2bd82"}]}),
+        ]
+        with tempfile.TemporaryDirectory() as folder:
+            job = graph(model, "custom", "将背景颜色从 #28b6b1 改为 #f2bd82，通关得5分。",
+                        Path(folder), lambda event: None, base={"source": GESTURE, "design": base})
+            result = job.invoke({"attempt": 0})
+            initial = json.loads((Path(folder) / "0" / "checks.json").read_text())
+        self.assertEqual(initial["verdict"], "fixable")
+        self.assertFalse(initial["palette"]["visible"])
+        self.assertEqual([call.args[0] for call in model.ask.call_args_list], ["plan", "edit", "repair"])
+        self.assertEqual(result["status"], "verified")
+        self.assertEqual(result["spec"]["win_score"], 5)
+        self.assertEqual(result["spec"]["win_path"], base["win_path"])
+        self.assertGreaterEqual(result["report"]["palette"]["toward_color"], 12)
 
     def test_logical_pixels_and_same_frame_delivery(self):
         # Each event has to reach the *game* at its precise integer position.

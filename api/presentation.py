@@ -1,6 +1,12 @@
 """Public activity is derived from stored states. Diagnostic text stays in the console."""
 
 NOTES = {
+    "context": "已整理与当前步骤相关的内容。",
+    "overflow": "游戏内容较多，正在缩小本轮处理范围。",
+    "tool": "已查阅本轮创作所需的信息。",
+    "tool_fallback": "正在使用现有资料继续制作。",
+    "constraints": "已核对原版的玩法和计分规则。",
+    "palette": "已对照原版检查画面变化。",
     "queued": "已加入队列。",
     "asset": "已读取你选择的图片。",
     "planner": "已规划目标、操作方式和胜负条件。",
@@ -22,6 +28,12 @@ NOTES = {
 }
 
 ERRORS = {
+    "model_context_limit": "这次需要处理的内容较多，请分几次描述要改的部分。已有版本会保留。",
+    "model_output_limit": "游戏代码未能完整生成，请先完成核心玩法，再逐步添加细节。",
+    "model_unexpected_tool": "这一步需要进一步确认，请缩小改动范围后重试。",
+    "model_tool_protocol": "这一步未能完成，请重新尝试。",
+    "edit_reference_missing": "暂时无法核对原版画面，请换一个版本重试。",
+    "edit_not_visible": "试玩时没有看到要求的颜色变化，请明确要修改的物体和颜色。原版已保留。",
     "patch_format": "本次修改格式有误，请重试或把需求拆成几步。原版已保留。",
     "patch_context_not_unique": "没能确定要修改的部分，请描述具体的对象和动作。",
     "edit_source_format": "这次修改未完成，请重试。原版已保留。",
@@ -54,6 +66,18 @@ def activity(event):
     if step not in NOTES and step != "verify":
         step = "progress"
     text = NOTES.get(step, "已记录这一步的进度。")
+    metrics = event.get("metrics") or {}
+    if step == "context" and metrics.get("mode") == "blocks":
+        text = "已从完整游戏中选出本次需要的代码片段。"
+    if step == "palette" and not metrics.get("visible"):
+        state, text = "problem", "暂时没看到预期的配色变化，正在核对。"
+    if step == "tool":
+        text = {
+            "read_source":"已读取相关游戏代码。", "find_source":"已定位需要核对的代码。",
+            "read_rules":"已查阅原版规则。", "get_test_results":"已查阅试玩发现的问题。",
+            "inspect_screenshot":"已查阅画面检查结果。", "list_assets":"已核对本次使用的素材。",
+            "compare_versions":"已比较改动前后的代码。", "read_history":"已查阅这个版本的修改记录。",
+        }.get(metrics.get("name"), text) if metrics.get("ok") else "正在核对现有资料。"
     if step == "verify":
         if raw.startswith("桌面和触屏"):
             text = "桌面和触屏的胜负、计分和重玩检查已通过。"
@@ -77,7 +101,10 @@ def creator_detail(item):
     if item["status"] == "failed":
         item["error"] = ("游戏已通过试玩，但保存失败。可重新保存，不扣次数。" if item["retry_upload"]
                          else ERRORS.get(code, "生成服务暂时不可用，请稍后重试。"))
-    item["events"] = [activity(event) for event in item.get("events") or [] if isinstance(event, dict)]
+    item["events"] = [
+        activity(event) for event in item.get("events") or [] if isinstance(event, dict)
+        and not (event.get("step") == "context" and (event.get("metrics") or {}).get("mode") == "full")
+    ]
     report = item.get("visual")
     if report:
         advice = {"clipped": "有些文字可能超出画面", "overlap": "文字可能相互遮挡",
